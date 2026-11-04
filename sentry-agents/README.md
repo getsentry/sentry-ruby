@@ -24,6 +24,10 @@ Add the gem to your bundle:
 gem "sentry-agents"
 ```
 
+## Workflows
+
+`RubyLLM.workflow` and its steps propagate `gen_ai.pipeline.name` to chat and tool spans without creating additional spans.
+
 ## GenAI data collection
 
 Configure prompt and completion content independently:

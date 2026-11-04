@@ -246,6 +246,25 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     expect { new_chat.ask("hello") }.to raise_error(RuntimeError, "boom")
   end
 
+  describe "workflows" do
+    it "propagates the pipeline name" do
+      result = RubyLLM.workflow("Research") do |workflow|
+        workflow.step("Draft") do
+          ask_chat(response: tool_responses, chat: new_chat(tools: [WeatherTool])).content
+        end
+      end
+
+      expect(result).to eq("Paris")
+      Sentry.get_current_client.flush
+      events = sentry_events.select { |item| item.is_a?(Sentry::TransactionEvent) }
+
+      expect(events).not_to be_empty
+      events.each do |event|
+        expect(event.contexts[:trace][:data]["gen_ai.pipeline.name"]).to eq("Research")
+      end
+    end
+  end
+
   def transaction_event
     Sentry.get_current_client.flush
     sentry_events.find { |event| event.is_a?(Sentry::TransactionEvent) }
