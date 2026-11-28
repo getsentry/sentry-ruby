@@ -55,6 +55,10 @@ module Sentry
       else
         sprintf(body, *parameters)
       end
+    rescue StandardError => e
+      # a template that can't be formatted must not drop the whole batch
+      Sentry.sdk_logger&.debug(LOGGER_PROGNAME) { "Failed to format log message: #{e.message}" }
+      body
     end
 
     def serialize_attributes
