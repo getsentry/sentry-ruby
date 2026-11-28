@@ -25,12 +25,13 @@ module Sentry
           when Integer
             { value: value, type: "integer" }
           when Float
-            { value: value, type: "double" }
+            # JSON has no NaN or Infinity, so those are sent as strings
+            value.finite? ? { value: value, type: "double" } : { value: value.to_s, type: "string" }
           else
             begin
               { value: JSON.generate(value), type: "string" }
             rescue
-              { value: value, type: "string" }
+              { value: value.inspect, type: "string" }
             end
           end
 

@@ -154,6 +154,19 @@ RSpec.describe Sentry::LogEvent do
       expect(hash[:attributes]["float_attr"]).to eq({ value: 3.14, type: "double" })
     end
 
+    it "serializes a non-finite float parameter as a string" do
+      event = described_class.new(
+        level: :info,
+        body: "Ratio is %s",
+        attributes: { parameters: [Float::NAN] }
+      )
+
+      hash = event.to_h
+
+      expect(hash[:attributes]["sentry.message.parameter.0"]).to eq({ value: "NaN", type: "string" })
+      expect { JSON.generate(hash) }.not_to raise_error
+    end
+
     it "serializes user attributes correctly" do
       # Enable send_default_pii so user attributes are added
       Sentry.configuration.send_default_pii = true
