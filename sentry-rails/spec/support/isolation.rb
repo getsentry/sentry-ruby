@@ -171,6 +171,7 @@ module Test
         if IO.select([reader], nil, nil, TIMEOUT)
           data = reader.read
           status = Process.wait2(pid).last
+          return crashed("isolated spec child failed (#{status.inspect})") unless status.success?
           return from_child(Marshal.load(data)) unless data.empty?
 
           crashed("isolated spec exited without reporting (#{status.inspect})")
