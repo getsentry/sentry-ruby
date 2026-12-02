@@ -9,7 +9,8 @@ module Test
     class Recorder
       attr_reader :examples, :errors
 
-      def initialize
+      def initialize(fail_fast_limit)
+        @fail_fast_limit = fail_fast_limit
         @examples = {}
         @errors = []
       end
@@ -26,7 +27,7 @@ module Test
       end
 
       def fail_fast_limit_met?
-        false
+        @fail_fast_limit && @examples.count { |_id, summary| summary[:status] == :failed } >= @fail_fast_limit
       end
 
       def example_group_started(_group); end
@@ -61,9 +62,10 @@ module Test
         results = examples.map do |only|
           next if RSpec.world.wants_to_quit
 
+          fail_fast_limit = remaining_failures(reporter)
           result = run_in_child do
             restrict_to(group, only) if only
-            recorder = Recorder.new
+            recorder = Recorder.new(fail_fast_limit)
             route_hook_errors_to(recorder)
             run.call(recorder)
             { examples: recorder.examples, errors: recorder.errors }
@@ -94,6 +96,13 @@ module Test
       end
 
       private
+
+      def remaining_failures(reporter)
+        limit = RSpec.configuration.fail_fast
+        return unless limit
+
+        (limit == true ? 1 : limit) - reporter.failed_examples.size
+      end
 
       def ordered_examples(group)
         group.ordering_strategy.order(group.filtered_examples) +
