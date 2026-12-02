@@ -151,6 +151,7 @@ module Test
         reader.binmode
         writer.binmode
 
+        ActiveRecord::Base.connection_pool.disconnect!
         pid = fork do
           reader.close
           writer.write(Marshal.dump(in_child { yield }))
