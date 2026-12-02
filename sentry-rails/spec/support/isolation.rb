@@ -162,12 +162,17 @@ module Test
 
         ActiveRecord::Base.connection_pool.disconnect!
         pid = fork do
+          exit_status = 1
           reader.close
           writer.write(Marshal.dump(in_child { yield }))
           writer.close
           $stdout.flush
           $stderr.flush
-          exit!(0)
+          exit_status = 0
+        rescue StandardError => error
+          warn error.full_message
+        ensure
+          exit!(exit_status)
         end
 
         writer.close
