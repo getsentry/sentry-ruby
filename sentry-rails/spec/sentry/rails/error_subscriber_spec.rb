@@ -81,10 +81,8 @@ RSpec.describe Sentry::Rails::ErrorSubscriber, skip: Rails.version.to_f < 7.0 ? 
     end
 
     context 'when handled: false' do
-      it 'sets mechanism.handled to false' do
-        expect(Sentry::Rails).to receive(:capture_exception) do |_, hint:, **_|
-          expect(hint[:mechanism].handled).to eq(false)
-        end
+      it 'does not capture the exception' do
+        expect(Sentry::Rails).not_to receive(:capture_exception)
         described_class.new.report(StandardError.new, handled: false, severity: :error, context: {})
       end
     end

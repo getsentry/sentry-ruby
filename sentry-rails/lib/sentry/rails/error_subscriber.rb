@@ -9,6 +9,11 @@ module Sentry
       SKIP_SOURCES = Regexp.union([/.*_cache_store.active_support/])
 
       def report(error, handled:, severity:, context:, source: nil)
+        # Unhandled exceptions are already captured by the CaptureExceptions middleware,
+        # which reports the outermost exception with the request data. Reporting them here
+        # too would send a second event, e.g. for the cause of an ActionView::Template::Error.
+        return unless handled
+
         tags = { handled: handled }
 
         if source
