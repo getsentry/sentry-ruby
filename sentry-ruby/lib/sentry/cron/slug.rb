@@ -48,21 +48,17 @@ module Sentry
           .gsub(/([a-z\d])([A-Z])/, '\1_\2')
           .downcase
 
-        return slug if slug.length <= MonitorCheckIns::MAX_SLUG_LENGTH
+        length = slug.length
+        return slug if length <= MonitorCheckIns::MAX_SLUG_LENGTH
 
         # "#{hash}_#{tail}" must fit MAX_SLUG_LENGTH.
-        drop_length = slug.length + 1 + SLUG_HASH_LENGTH - MonitorCheckIns::MAX_SLUG_LENGTH
-        trim_part = +""
+        drop_length = length + 1 + SLUG_HASH_LENGTH - MonitorCheckIns::MAX_SLUG_LENGTH
+        # Look for the first word boundary at or past the minimum cut.
+        boundary = slug.index(/[^_-][_-]/, drop_length - 2)
+        cut = boundary ? boundary + 2 : drop_length
 
-        slug.scan(/([^_-]+)([_-])/) do |segment, separator|
-          trim_part << segment << separator
-          break if trim_part.length >= drop_length
-        end
-
-        trim_part = slug[0, drop_length] if trim_part.length < drop_length
-
-        hash = Digest::SHA256.hexdigest(trim_part)[0, SLUG_HASH_LENGTH]
-        "#{hash}_#{slug.delete_prefix(trim_part)}"
+        hash = Digest::SHA256.hexdigest(slug[0, cut])[0, SLUG_HASH_LENGTH]
+        "#{hash}_#{slug[cut..-1]}"
       end
     end
   end
