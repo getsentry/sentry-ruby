@@ -62,6 +62,9 @@ module Sentry
       dropped = false
       size_exceeded = @mutex.synchronize do
         if size >= @max_items_before_drop
+          # Logged while holding the mutex so that an sdk_logger forwarding to Sentry
+          # is stopped by the owned? check above instead of recursing.
+          log_debug("[#{self.class}] exceeded max capacity, dropping event")
           dropped = true
         else
           @pending_items << item
@@ -71,7 +74,6 @@ module Sentry
       end
 
       if dropped
-        log_debug("[#{self.class}] exceeded max capacity, dropping event")
         @client.transport.record_lost_event(
           :queue_overflow,
           @data_category,
