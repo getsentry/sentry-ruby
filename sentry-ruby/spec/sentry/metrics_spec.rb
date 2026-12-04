@@ -50,6 +50,31 @@ RSpec.describe "Sentry Metrics" do
       end
     end
 
+    describe "non-finite floats" do
+      it "sends non-finite float attributes as strings so the envelope can be serialized" do
+        Sentry.metrics.count("test.counter", attributes: { "nan" => Float::NAN, "inf" => -Float::INFINITY, "list" => [Float::INFINITY] })
+
+        Sentry.get_current_client.flush
+
+        attributes = sentry_metrics.first[:attributes]
+
+        expect(attributes["nan"]).to eq({ type: "string", value: "NaN" })
+        expect(attributes["inf"]).to eq({ type: "string", value: "-Infinity" })
+        expect(attributes["list"]).to eq({ type: "string", value: "[Infinity]" })
+        expect { sentry_envelopes.first.items.first.serialize }.not_to raise_error
+      end
+
+      it "drops a metric with a non-finite value without losing the rest of the batch" do
+        Sentry.metrics.gauge("test.nan", Float::NAN)
+        Sentry.metrics.distribution("test.inf", Float::INFINITY)
+        Sentry.metrics.count("test.counter")
+
+        Sentry.get_current_client.flush
+
+        expect(sentry_metrics.map { |metric| metric[:name] }).to eq(["test.counter"])
+      end
+    end
+
     describe ".gauge" do
       it "sends a gauge metric" do
         Sentry.metrics.gauge("test.gauge", 42.5)
