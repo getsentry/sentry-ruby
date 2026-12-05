@@ -8,7 +8,7 @@ class WeatherTool < RubyLLM::Tool
   parameter :city, type: "string"
 
   def execute(city:)
-    city
+    { temperature: 20 }
   end
 end
 
@@ -155,6 +155,60 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     expect(event.spans.first[:op]).to eq("gen_ai.chat")
   end
 
+  it "propagates the parent span to threaded tool workers" do
+    parent = Sentry.start_transaction(name: "parent", op: "test")
+    Sentry.get_current_scope.set_span(parent)
+    seen_spans = Queue.new
+
+    results = RubyLLM::Chat::ToolConcurrency.run(:threads, { first: "first", second: "second" }) do |tool_call|
+      payload = { tool_name: tool_call, tool_arguments: {} }
+      RubyLLM.instrument("tool_call.ruby_llm", payload) do |event|
+        seen_spans << Sentry.get_current_scope.get_span
+        event[:result] = tool_call
+        tool_call
+      end
+    end
+
+    expect(results.map(&:last)).to contain_exactly("first", "second")
+    expect(seen_spans.size).to eq(2)
+    expect(seen_spans.size.times.map { seen_spans.pop.parent_span_id }).to all(eq(parent.span_id))
+    expect(Sentry.get_current_scope.get_span).to eq(parent)
+
+    parent.finish
+    event = transaction_event
+    expect(event.transaction).to eq("parent")
+    expect(event.spans.size).to eq(2)
+    expect(event.spans.map { |span| span[:op] }).to all(eq("gen_ai.execute_tool"))
+  end
+
+  it "propagates the parent span to fiber tool workers" do
+    parent = Sentry.start_transaction(name: "parent", op: "test")
+    Sentry.get_current_scope.set_span(parent)
+    context = RubyLLM::Support::Instrumentation.capture_context
+    seen_span = nil
+
+    result = Fiber.new do
+      RubyLLM::Support::Instrumentation.with_context(context) do
+        payload = { tool_name: "first", tool_arguments: {} }
+        RubyLLM.instrument("tool_call.ruby_llm", payload) do |event|
+          seen_span = Sentry.get_current_scope.get_span
+          event[:result] = "first"
+          "first"
+        end
+      end
+    end.resume
+
+    expect(result).to eq("first")
+    expect(seen_span.parent_span_id).to eq(parent.span_id)
+    expect(Sentry.get_current_scope.get_span).to eq(parent)
+
+    parent.finish
+    event = transaction_event
+    expect(event.transaction).to eq("parent")
+    expect(event.spans.size).to eq(1)
+    expect(event.spans.first[:op]).to eq("gen_ai.execute_tool")
+  end
+
   it "records usage from RubyLLM responses" do
     response = message(
       role: :assistant,
@@ -171,6 +225,37 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     expect(data["gen_ai.usage.cache_read.input_tokens"]).to eq(2)
     expect(data["gen_ai.usage.cache_creation.input_tokens"]).to eq(3)
     expect(data["gen_ai.usage.reasoning.output_tokens"]).to eq(1)
+  end
+
+  it "creates a tool transaction with gated arguments and results" do
+    ask_chat(response: tool_responses, chat: new_chat(tools: [WeatherTool]))
+
+    Sentry.get_current_client.flush
+    event = sentry_events.find { |item| item.is_a?(Sentry::TransactionEvent) && item.transaction == "execute_tool weather" }
+    data = event.contexts[:trace][:data]
+    expect(event.transaction).to eq("execute_tool weather")
+    expect(event.contexts[:trace][:op]).to eq("gen_ai.execute_tool")
+    expect(data["gen_ai.operation.name"]).to eq("execute_tool")
+    expect(data["gen_ai.tool.name"]).to eq("weather")
+    expect(data["gen_ai.tool.call.id"]).to match(/\A[0-9a-f-]{36}\z/)
+    expect(data["gen_ai.tool.type"]).to eq("function")
+    expect(data["gen_ai.tool.description"]).to eq("Gets the weather")
+    expect(JSON.parse(data["gen_ai.tool.call.arguments"])).to eq("city" => "Paris")
+    expect(JSON.parse(data["gen_ai.tool.call.result"])).to eq("temperature" => 20)
+  end
+
+  it "gates tool arguments and results independently" do
+    Sentry.configuration.data_collection.gen_ai.inputs = false
+    Sentry.configuration.data_collection.gen_ai.outputs = false
+
+    ask_chat(response: tool_responses, chat: new_chat(tools: [WeatherTool]))
+
+    Sentry.get_current_client.flush
+    event = sentry_events.find { |item| item.is_a?(Sentry::TransactionEvent) && item.transaction == "execute_tool weather" }
+    data = event.contexts[:trace][:data]
+    expect(data["gen_ai.tool.name"]).to eq("weather")
+    expect(data).not_to have_key("gen_ai.tool.call.arguments")
+    expect(data).not_to have_key("gen_ai.tool.call.result")
   end
 
   it "gates input and output content independently" do
@@ -200,7 +285,8 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
   end
 
   def ask_chat(response: default_response, chat: new_chat, &block)
-    allow_any_instance_of(RubyLLM::Provider).to receive(:complete).and_return(response)
+    responses = response.is_a?(Array) ? response : [response]
+    allow_any_instance_of(RubyLLM::Provider).to receive(:complete).and_return(*responses)
     chat.ask("What is the capital of France?", &block)
   end
 
@@ -226,6 +312,19 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
 
   def default_response
     message(role: :assistant, content: "Paris", model: "gpt-4o", finish_reason: :stop)
+  end
+
+  def tool_responses
+    [
+      message(
+        role: :assistant,
+        content: nil,
+        model: "gpt-4o",
+        finish_reason: :tool_call,
+        tool_calls: { "call-1" => { name: "weather", arguments: { city: "Paris" } } }
+      ),
+      default_response
+    ]
   end
 
   def message(**attributes)
