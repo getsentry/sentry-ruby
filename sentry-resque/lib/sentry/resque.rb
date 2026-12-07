@@ -35,9 +35,10 @@ module Sentry
 
               finish_transaction(transaction, 200)
             rescue Exception => exception
-              raise_if_retries_remain(payload["class"], exception)
+              unless retries_remain?(payload["class"])
+                ::Sentry::Resque.capture_exception(exception, hint: { background: false })
+              end
 
-              ::Sentry::Resque.capture_exception(exception, hint: { background: false })
               finish_transaction(transaction, 500)
               raise
             end
@@ -93,13 +94,13 @@ module Sentry
           scope.set_transaction_name(name, source: :task)
         end
 
-        def raise_if_retries_remain(klass, exception)
-          return unless Sentry.configuration.resque.report_after_job_retries &&
+        def retries_remain?(klass)
+          return false unless Sentry.configuration.resque.report_after_job_retries &&
             defined?(::Resque::Plugins::Retry) == "constant"
           klass = klass.constantize if klass.respond_to?(:constantize) # Needed for Ruby < 2.7 && Rails < 7.0
           klass = Object.const_get(klass) unless klass.is_a?(Class)
 
-          raise exception if klass.is_a?(::Resque::Plugins::Retry) && !klass.retry_limit_reached?
+          klass.is_a?(::Resque::Plugins::Retry) && !klass.retry_limit_reached?
         end
       end
     end
