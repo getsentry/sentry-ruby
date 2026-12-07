@@ -100,7 +100,7 @@ GEM
       prettyprint
     prettyprint (0.2.1)
     prism (2.1.0)
-    psych (5.5.0)
+    psych (5.5.1)
       date
       stringio
     rake (12.3.3)
