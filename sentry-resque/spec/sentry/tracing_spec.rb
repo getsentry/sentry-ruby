@@ -15,7 +15,7 @@ RSpec.describe Sentry::Resque do
     end
   end
 
-  class FailedRetriableJob
+  class TracingRetriableJob
     extend Resque::Plugins::Retry
 
     @queue = :default
@@ -81,15 +81,19 @@ RSpec.describe Sentry::Resque do
       Sentry.configuration.resque.report_after_job_retries = true
     end
 
+    after do
+      Resque.redis.del(TracingRetriableJob.redis_retry_key)
+    end
+
     it "still records the finished transaction without reporting the exception" do
-      Resque::Job.create(:default, FailedRetriableJob)
+      Resque::Job.create(:default, TracingRetriableJob)
 
       worker.work_one_job(worker.reserve)
 
       expect(transport.events.count).to eq(1)
       tracing_event = transport.events.last.to_h
       expect(tracing_event[:type]).to eq("transaction")
-      expect(tracing_event[:transaction]).to eq("FailedRetriableJob")
+      expect(tracing_event[:transaction]).to eq("TracingRetriableJob")
       expect(tracing_event.dig(:contexts, :trace, :status)).to eq("internal_error")
     end
   end
