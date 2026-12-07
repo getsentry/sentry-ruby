@@ -77,11 +77,11 @@ GEM
       prettyprint
     prettyprint (0.2.1)
     prism (1.9.0)
-    psych (5.5.0)
+    psych (5.5.1)
       date
       stringio
     public_suffix (6.0.2)
-    puma (8.1.3)
+    puma (8.1.4)
       nio4r (~> 2.0)
     raabro (1.5.0)
     rack (3.2.9)
@@ -119,7 +119,7 @@ GEM
       ruby-lsp (~> 0.26.0)
     rufus-scheduler (3.9.2)
       fugit (~> 1.1, >= 1.11.1)
-    sequel (5.110.0)
+    sequel (5.111.1)
       bigdecimal
     simplecov (0.22.0)
       docile (~> 1.1)
@@ -139,9 +139,10 @@ GEM
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
     uri (1.1.2)
-    webmock (4.0.0)
+    webmock (4.4.0)
       addressable (>= 2.8.0)
       crack (>= 0.4.6)
+      diff-lcs (~> 1.3)
       hashdiff (>= 0.4.0, < 2.0.0)
     webrick (1.9.2)
     yard (0.9.46)
