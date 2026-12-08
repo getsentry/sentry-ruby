@@ -15,6 +15,17 @@ RSpec.describe Sentry::Resque do
     end
   end
 
+  class TracingRetriableJob
+    extend Resque::Plugins::Retry
+
+    @queue = :default
+    @retry_limit = 3
+
+    def self.perform
+      1/0
+    end
+  end
+
   class MessageJob
     def self.perform(msg)
       Sentry.capture_message(msg)
@@ -63,6 +74,28 @@ RSpec.describe Sentry::Resque do
     expect(tracing_event.dig(:contexts, :trace, :status)).to eq("internal_error")
     expect(tracing_event.dig(:contexts, :trace, :op)).to eq("queue.resque")
     expect(tracing_event.dig(:contexts, :trace, :origin)).to eq("auto.queue.resque")
+  end
+
+  context "when report_after_job_retries is true and retries remain" do
+    before do
+      Sentry.configuration.resque.report_after_job_retries = true
+    end
+
+    after do
+      Resque.redis.del(TracingRetriableJob.redis_retry_key)
+    end
+
+    it "still records the finished transaction without reporting the exception" do
+      Resque::Job.create(:default, TracingRetriableJob)
+
+      worker.work_one_job(worker.reserve)
+
+      expect(transport.events.count).to eq(1)
+      tracing_event = transport.events.last.to_h
+      expect(tracing_event[:type]).to eq("transaction")
+      expect(tracing_event[:transaction]).to eq("TracingRetriableJob")
+      expect(tracing_event.dig(:contexts, :trace, :status)).to eq("internal_error")
+    end
   end
 
   context "with instrumenter :otel" do
