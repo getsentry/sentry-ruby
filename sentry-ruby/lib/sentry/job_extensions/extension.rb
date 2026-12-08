@@ -6,7 +6,7 @@ module Sentry
     # job integrations. A backend gem subclasses it and overrides the hooks it can
     # supply; jobs are opaque to Sentry and only interpreted by the extension.
     class Extension
-      include LoggingHelper
+      include SDK::Diagnostics
 
       PUBLISH_OP = "queue.publish"
       PROCESS_OP = "queue.process"

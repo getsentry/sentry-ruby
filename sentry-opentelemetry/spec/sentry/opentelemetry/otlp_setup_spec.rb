@@ -102,8 +102,8 @@ RSpec.describe Sentry::OpenTelemetry::OTLPSetup do
         processors_before = span_processors.length
         described_class.setup(Sentry.configuration)
 
-        expect(output.string).to match(/DEBUG -- : \[OTLP\] Setting up OTLP exporter/)
-        expect(output.string).to match(/WARN -- : \[OTLP\] opentelemetry-exporter-otlp gem is not installed/)
+        expect(output.string).to match(/DEBUG -- sentry: \[OTLP\] Setting up OTLP exporter/)
+        expect(output.string).to match(/WARN -- sentry: \[OTLP\] opentelemetry-exporter-otlp gem is not installed/)
         expect(span_processors.length).to eq(processors_before)
       end
     end

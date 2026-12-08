@@ -255,19 +255,85 @@ RSpec.shared_examples "telemetry event buffer" do |event_factory:, max_items_con
       expect(subject.size).to eq(max_items_before_drop)
     end
 
-    it "records lost event when dropping due to queue overflow" do
-      max_items_before_drop.times { subject.add_item(event) }
-
-      expect(client.transport).to receive(:record_lost_event).with(:queue_overflow, subject.data_category, num_bytes: a_value > 0)
-
-      subject.add_item(event)
-    end
-
     it "logs debug message when dropping events" do
       max_items_before_drop.times { subject.add_item(event) }
       subject.add_item(event)
 
       expect(string_io.string).to include("exceeded max capacity, dropping event")
+    end
+
+    it "logs once per overflow episode and accounts for every dropped item" do
+      stub_const("Sentry::TelemetryEventBuffer::FLUSH_INTERVAL", 60)
+      buffer = subject
+      diagnostic = "exceeded max capacity, dropping event"
+      format_log = sdk_logger.formatter || ::Logger::Formatter.new
+      forwarder = nil
+      sdk_logger.formatter = proc do |severity, time, progname, message|
+        if message.include?(diagnostic) && !forwarder
+          forwarder = Thread.new { buffer.add_item(event) }
+        end
+        format_log.call(severity, time, progname, message)
+      end
+
+      max_items_before_drop.times { buffer.add_item(event) }
+      buffer.add_item(event)
+      expect(forwarder).to be_a(Thread)
+      expect(forwarder.join(1)).to eq(forwarder)
+      buffer.add_item(event)
+
+      data_category = buffer.data_category
+      byte_category = Sentry::Envelope::Item.byte_data_category(data_category)
+      expect(client.transport.discarded_events).to include(
+        [:buffer_overflow, data_category] => 3,
+        [:buffer_overflow, byte_category] => 3 * JSON.generate(event.to_h).bytesize
+      )
+      expect(string_io.string.scan(diagnostic).size).to eq(1)
+
+      expect(buffer.flush).to be(true)
+      max_items_before_drop.times { buffer.add_item(event) }
+      2.times { buffer.add_item(event) }
+
+      expect(string_io.string.scan(diagnostic).size).to eq(2)
+    ensure
+      forwarder&.kill
+      forwarder&.join
+    end
+
+    it "logs again after clearing a full buffer" do
+      stub_const("Sentry::TelemetryEventBuffer::FLUSH_INTERVAL", 60)
+      diagnostic = "exceeded max capacity, dropping event"
+      (max_items_before_drop + 1).times { subject.add_item(event) }
+
+      subject.clear!
+      (max_items_before_drop + 1).times { subject.add_item(event) }
+
+      expect(string_io.string.scan(diagnostic).size).to eq(2)
+    end
+
+    it "starts a new overflow episode in a forked process" do
+      skip "fork is unavailable" unless Process.respond_to?(:fork)
+
+      stub_const("Sentry::TelemetryEventBuffer::FLUSH_INTERVAL", 60)
+      diagnostic = "exceeded max capacity, dropping event"
+      (max_items_before_drop + 1).times { subject.add_item(event) }
+
+      pid = Process.fork do
+        string_io.truncate(0)
+        string_io.rewind
+        (max_items_before_drop + 2).times { subject.add_item(event) }
+        exit!(string_io.string.scan(diagnostic).size == 1)
+      end
+
+      expect(Process.wait2(pid).last).to be_success
+    end
+
+    it "does not recurse when sdk_logger adds telemetry while logging a drop" do
+      max_items_before_drop.times { subject.add_item(event) }
+
+      allow(sdk_logger).to receive(:debug) { subject.add_item(event) }
+
+      expect { subject.add_item(event) }.not_to raise_error
+      expect(sdk_logger).to have_received(:debug).once
     end
   end
 

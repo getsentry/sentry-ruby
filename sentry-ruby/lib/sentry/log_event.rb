@@ -57,7 +57,7 @@ module Sentry
       end
     rescue StandardError => e
       # a template that can't be formatted must not drop the whole batch
-      Sentry.sdk_logger&.debug(LOGGER_PROGNAME) { "Failed to format log message: #{e.message}" }
+      SDK::Diagnostics.log(:debug) { "Failed to format log message: #{e.message}" }
       body
     end
 

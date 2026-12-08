@@ -21,7 +21,7 @@ require "sentry/data_collection"
 module Sentry
   class Configuration
     include CustomInspection
-    include LoggingHelper
+    include SDK::Diagnostics
     include ArgumentCheckingHelper
 
     # Directories to be recognized as part of your app. e.g. if you

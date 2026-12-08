@@ -54,7 +54,7 @@ module Sentry
 
         sentry_data.empty? ? prepared : prepared.merge(ActiveJobExtensions::SENTRY_PAYLOAD_KEY => sentry_data)
       rescue StandardError => e
-        Sentry.sdk_logger&.error("sentry-rails: failed to inject _sentry payload: #{e.class}: #{e.message}\n  #{Array(e.backtrace).first(5).join("\n  ")}")
+        Sentry::SDK::Diagnostics.log(:error) { "sentry-rails: failed to inject _sentry payload: #{e.class}: #{e.message}\n  #{Array(e.backtrace).first(5).join("\n  ")}" }
         payload
       end
 
@@ -136,7 +136,7 @@ module Sentry
       private
 
       def log_failure(context, error)
-        Sentry.sdk_logger&.error("sentry-rails: job extension #{name.inspect} failed to #{context}: #{error.class}: #{error.message}\n  #{Array(error.backtrace).first(5).join("\n  ")}")
+        Sentry::SDK::Diagnostics.log(:error) { "sentry-rails: job extension #{name.inspect} failed to #{context}: #{error.class}: #{error.message}\n  #{Array(error.backtrace).first(5).join("\n  ")}" }
       end
 
       def active_job_messaging_data(job)
@@ -188,7 +188,7 @@ module Sentry
       def serialize_arguments(arguments)
         @serializer.serialize(arguments)
       rescue StandardError => e
-        Sentry.sdk_logger&.error("sentry-rails: failed to serialize job arguments: #{e.class}: #{e.message}")
+        Sentry::SDK::Diagnostics.log(:error) { "sentry-rails: failed to serialize job arguments: #{e.class}: #{e.message}" }
         nil
       end
     end

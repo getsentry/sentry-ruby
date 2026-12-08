@@ -49,7 +49,7 @@ module Sentry
           self.sdk_logger = ::Rails.logger.dup
         end
       else
-        sdk_logger.warn(Sentry::LOGGER_PROGNAME) do
+        Sentry::SDK::Diagnostics.log(:warn, logger: sdk_logger) do
           <<~MSG
           sentry-rails can't detect Rails.logger. it may be caused by misplacement of the SDK initialization code
           please make sure you place the Sentry.init block under the `config/initializers` folder, e.g. `config/initializers/sentry.rb`

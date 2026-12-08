@@ -13,7 +13,7 @@ module Sentry
     # https://develop.sentry.dev/sdk/event-payloads/transaction/#transaction-annotations
     SOURCES = %i[custom url route view component task]
 
-    include LoggingHelper
+    include SDK::Diagnostics
     include CallbackHelper
 
     # The name of the transaction.

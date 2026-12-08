@@ -6,7 +6,7 @@ require "concurrent/configuration"
 
 module Sentry
   class BackgroundWorker
-    include LoggingHelper
+    include SDK::Diagnostics
 
     attr_reader :max_queue, :number_of_threads
 

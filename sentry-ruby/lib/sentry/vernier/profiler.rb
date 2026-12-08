@@ -106,7 +106,7 @@ module Sentry
       private
 
       def log(message)
-        Sentry.sdk_logger.debug(LOGGER_PROGNAME) { "[Profiler::Vernier] #{message}" }
+        SDK::Diagnostics.log(:debug) { "[Profiler::Vernier] #{message}" }
       end
 
       def record_lost_event(reason)

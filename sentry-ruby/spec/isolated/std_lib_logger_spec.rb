@@ -2,6 +2,8 @@
 
 SimpleCov.command_name "StdLibLogger"
 
+require "tmpdir"
+
 RSpec.describe Sentry::StdLibLogger, order: :defined do
   let(:logger) { ::Logger.new($stdout) }
 
@@ -43,6 +45,31 @@ RSpec.describe Sentry::StdLibLogger, order: :defined do
           expect(log_event[:attributes]["sentry.origin"][:value]).to eq("auto.log.ruby.std_logger")
         end
       end
+    end
+
+    it "keeps SDK diagnostics local while capturing application logs" do
+      output = StringIO.new
+      sdk_logger = ::Logger.new(output)
+      sdk_logger.formatter = ->(severity, _time, progname, message) { "#{severity} #{progname}: #{message}\n" }
+      config = Sentry.configuration
+      config.sdk_logger = sdk_logger
+
+      Dir.mktmpdir do |directory|
+        config.structured_logging.file_path = File.join(directory, "debug.log")
+        debug_logger = Sentry::DebugStructuredLogger.new(config)
+        debug_logger.clear
+
+        expect(output.string).to eq("DEBUG sentry: DebugStructuredLogger: Cleared events from #{debug_logger.log_file}\n")
+        expect(sentry_logs).to be_empty
+      end
+
+      logger.info("Application log through Logger")
+      Sentry.logger.info("Application log through Sentry")
+
+      expect(sentry_logs.map { |event| event[:body] }).to eq([
+        "Application log through Logger",
+        "Application log through Sentry"
+      ])
     end
 
     it "keeps writes to the configured SDK logger local" do

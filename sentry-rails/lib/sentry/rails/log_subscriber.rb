@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "active_support/log_subscriber"
-require "sentry/utils/logging_helper"
+require "sentry/sdk/diagnostics"
 
 module Sentry
   module Rails
@@ -28,7 +28,7 @@ module Sentry
     #     end
     #   end
     class LogSubscriber < ActiveSupport::LogSubscriber
-      include Sentry::LoggingHelper
+      include Sentry::SDK::Diagnostics
 
       ORIGIN = "auto.log.rails.log_subscriber"
 
@@ -61,7 +61,7 @@ module Sentry
         Sentry.logger.public_send(level, message, **attributes, origin: origin)
       rescue => e
         # Silently handle any errors in logging to avoid breaking the application
-        Sentry.configuration.sdk_logger.debug("Failed to log structured event: #{e.message}")
+        Sentry::SDK::Diagnostics.log(:debug) { "Failed to log structured event: #{e.message}" }
       end
 
       # Calculate duration in milliseconds from an event

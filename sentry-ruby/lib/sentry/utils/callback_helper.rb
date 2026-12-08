@@ -16,10 +16,11 @@ module Sentry
     def log_callback_error(callback_name, exception)
       return unless Sentry.initialized?
 
-      message = "Error in #{callback_name} callback: #{exception.message}"
-      message += "\n#{exception.backtrace.join("\n")}" if Sentry.configuration.debug && exception.backtrace
-
-      Sentry.sdk_logger.error(LOGGER_PROGNAME) { message }
+      SDK::Diagnostics.log(:error) do
+        message = "Error in #{callback_name} callback: #{exception.message}"
+        message += "\n#{exception.backtrace.join("\n")}" if Sentry.configuration.debug && exception.backtrace
+        message
+      end
     rescue StandardError
       # Callback error reporting must not propagate to the application.
     end

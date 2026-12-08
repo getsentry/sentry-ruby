@@ -2,7 +2,7 @@
 
 module Sentry
   class ThreadedPeriodicWorker
-    include LoggingHelper
+    include SDK::Diagnostics
 
     # @!visibility private
     attr_reader :thread, :thread_mutex, :idle_condition

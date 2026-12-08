@@ -17,7 +17,7 @@ module Sentry
             (pattern.is_a?(Symbol) ? pattern.to_s : pattern) === key
           end
         rescue StandardError => e
-          Sentry.sdk_logger.error(Sentry::LOGGER_PROGNAME) { "Could not check good_job_exclude_cron_jobs for #{key}: #{e.class}: #{e.message}" }
+          Sentry::SDK::Diagnostics.log(:error) { "Could not check good_job_exclude_cron_jobs for #{key}: #{e.class}: #{e.message}" }
           false
         end
 
@@ -36,14 +36,14 @@ module Sentry
 
           config = schedule_for(entry)
           unless config
-            Sentry.sdk_logger.debug(Sentry::LOGGER_PROGNAME) { "Not monitoring GoodJob cron entry #{entry.key}: its schedule can't be expressed as a Crons schedule." }
+            Sentry::SDK::Diagnostics.log(:debug) { "Not monitoring GoodJob cron entry #{entry.key}: its schedule can't be expressed as a Crons schedule." }
             return
           end
           return if slug_shared?(entry.key, slug)
 
           [slug, config]
         rescue StandardError => e
-          Sentry.sdk_logger.error(Sentry::LOGGER_PROGNAME) { "Not monitoring GoodJob cron entry #{key}: #{e.class}: #{e.message}" }
+          Sentry::SDK::Diagnostics.log(:error) { "Not monitoring GoodJob cron entry #{key}: #{e.class}: #{e.message}" }
           nil
         end
 
@@ -91,7 +91,7 @@ module Sentry
         private
 
         def log_error(error)
-          Sentry.sdk_logger.error(Sentry::LOGGER_PROGNAME) { "Could not send GoodJob cron check-in: #{error.class}: #{error.message}" }
+          Sentry::SDK::Diagnostics.log(:error) { "Could not send GoodJob cron check-in: #{error.class}: #{error.message}" }
         end
 
         def monotonic_now
@@ -118,7 +118,7 @@ module Sentry
 
           @slug_warnings ||= Concurrent::Map.new
           if @slug_warnings.put_if_absent(key.to_s, true).nil?
-            Sentry.sdk_logger.warn(Sentry::LOGGER_PROGNAME) do
+            Sentry::SDK::Diagnostics.log(:warn) do
               "Not monitoring GoodJob cron entry #{key}: its monitor slug #{slug} is also used by #{colliding.join(", ")}. Rename or exclude one of them."
             end
           end
@@ -140,13 +140,13 @@ end
 Sentry.register_patch(:good_job_cron) do |config|
   if defined?(::GoodJob) && defined?(::Rails.application) && ::Rails.application
     if Gem::Version.new(::GoodJob::VERSION) < Sentry::Rails::GoodJobCron::MINIMUM_GOOD_JOB_VERSION
-      config.sdk_logger.warn(Sentry::LOGGER_PROGNAME) do
+      Sentry::SDK::Diagnostics.log(:warn, logger: config.sdk_logger) do
         "The GoodJob cron integration requires good_job #{Sentry::Rails::GoodJobCron::MINIMUM_GOOD_JOB_VERSION} or later, but #{::GoodJob::VERSION} is installed."
       end
     else
       Sentry::Rails::GoodJobCron.patch
     end
   else
-    config.sdk_logger.warn(Sentry::LOGGER_PROGNAME) { "You tried to enable the GoodJob cron integration but the `good_job` gem was not detected." }
+    Sentry::SDK::Diagnostics.log(:warn, logger: config.sdk_logger) { "You tried to enable the GoodJob cron integration but the `good_job` gem was not detected." }
   end
 end

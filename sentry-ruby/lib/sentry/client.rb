@@ -10,7 +10,7 @@ require "sentry/utils/encoding_helper"
 
 module Sentry
   class Client
-    include LoggingHelper
+    include SDK::Diagnostics
     include CallbackHelper
 
     # The Transport object that'll send events for the client.

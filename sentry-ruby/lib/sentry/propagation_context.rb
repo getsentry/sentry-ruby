@@ -69,7 +69,7 @@ module Sentry
 
       # Mismatched org IDs always start a new trace regardless of strict mode
       if sdk_org_id && baggage_org_id && sdk_org_id != baggage_org_id
-        Sentry.sdk_logger.debug(LOGGER_PROGNAME) do
+        SDK::Diagnostics.log(:debug) do
           "Starting a new trace because org IDs don't match (incoming baggage org_id: #{baggage_org_id}, SDK org_id: #{sdk_org_id})"
         end
 
@@ -82,7 +82,7 @@ module Sentry
       if sdk_org_id.nil? && baggage_org_id.nil?
         true
       elsif sdk_org_id.nil? || baggage_org_id.nil?
-        Sentry.sdk_logger.debug(LOGGER_PROGNAME) do
+        SDK::Diagnostics.log(:debug) do
           "Starting a new trace because strict trace continuation is enabled and one org ID is missing " \
             "(incoming baggage org_id: #{baggage_org_id.inspect}, SDK org_id: #{sdk_org_id.inspect})"
         end

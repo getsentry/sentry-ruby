@@ -9,7 +9,7 @@ require "sentry/exceptions"
 require "sentry/core_ext/object/deep_dup"
 require "sentry/utils/argument_checking_helper"
 require "sentry/utils/encoding_helper"
-require "sentry/utils/logging_helper"
+require "sentry/sdk/diagnostics"
 require "sentry/utils/callback_helper"
 require "sentry/utils/sample_rand"
 require "sentry/utils/latency"
@@ -141,7 +141,7 @@ module Sentry
     # @param version [String] version of the integration
     def register_integration(name, version)
       if initialized?
-        sdk_logger.warn(LOGGER_PROGNAME) do
+        SDK::Diagnostics.log(:warn) do
           <<~MSG
             Integration '#{name}' is loaded after the SDK is initialized, which can cause unexpected behavior.  Please make sure all integrations are loaded before SDK initialization.
           MSG
@@ -726,7 +726,7 @@ module Sentry
 
       @external_propagation_context_callback.call
     rescue => e
-      sdk_logger&.debug(LOGGER_PROGNAME) { "Error getting external propagation context: #{e.message}" } if initialized?
+      SDK::Diagnostics.log(:debug) { "Error getting external propagation context: #{e.message}" } if initialized?
       nil
     end
 

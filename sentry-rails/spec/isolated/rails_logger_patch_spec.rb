@@ -213,6 +213,45 @@ RSpec.describe "Rails.logger with :logger patch" do
     end
   end
 
+  it "keeps Active Job diagnostics local when the SDK uses the default Rails logger" do
+    previous_logger = Rails.logger
+    Rails.logger = nil
+    output = StringIO.new
+    rails_logger = ::Logger.new(output)
+    rails_logger.formatter = proc { |level, _time, progname, message| "#{level} #{progname}: #{message}\n" }
+
+    Sentry::Rails::Test::Application.define do |app|
+      app.config.logger = rails_logger
+      app.initializer :configure_sentry do
+        Sentry.init do |config|
+          config.dsn = "http://12345:67890@sentry.localdomain:3000/sentry/42"
+          config.transport.transport_class = Sentry::DummyTransport
+          config.enabled_patches = [:logger]
+          config.background_worker_threads = 0
+          config.max_log_events = 1
+        end
+      end
+    end
+    Sentry.sdk_logger.info("Direct SDK diagnostic")
+    job = ActiveJob::Base.new
+    job.define_singleton_method(:_sentry=) { |_payload| raise "Cannot assign job context" }
+    payload = job.serialize
+    Sentry.get_current_client.log_event_buffer.flush
+    Sentry::TestHelper.clear_sentry_events
+
+    job.deserialize(payload)
+
+    expect(output.string).to include(
+      "ERROR sentry: sentry-rails: failed to extract _sentry payload: RuntimeError: Cannot assign job context"
+    )
+    expect(sentry_logs).to be_empty
+
+    Rails.logger.info("Application log")
+    expect(sentry_logs.map { |log| log[:body] }).to eq(["Application log"])
+  ensure
+    Rails.logger = previous_logger
+  end
+
   context "when Rails.logger is a BroadcastLogger", skip: !defined?(ActiveSupport::BroadcastLogger) do
     let(:string_io1) { StringIO.new }
     let(:string_io2) { StringIO.new }

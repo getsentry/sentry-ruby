@@ -106,6 +106,15 @@ RSpec.describe Sentry::Breadcrumb do
       expect(stringio.string).to match(/can't serialize breadcrumb data because of error: nesting of \d+ is too deep/)
     end
 
+    it "keeps breadcrumb data out of stderr when the SDK logger formatter raises" do
+      problematic_crumb.data << "private breadcrumb payload"
+      Sentry.configuration.sdk_logger.formatter = ->(_severity, _time, _progname, message) { raise IOError, message }
+
+      expect {
+        problematic_crumb.to_h
+      }.to output("Sentry SDK logging failed: can't serialize breadcrumb data\n").to_stderr
+    end
+
     it "rescues data serialization issue for extremely nested data and ditch the data" do
       result = very_deep_crumb.to_h
 

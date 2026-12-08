@@ -13,6 +13,7 @@ module Sentry
     CLIENT_REPORT_REASONS = [
       :ratelimit_backoff,
       :queue_overflow,
+      :buffer_overflow,
       :cache_overflow, # NA
       :network_error,
       :sample_rate,
@@ -23,7 +24,7 @@ module Sentry
       :send_error
     ]
 
-    include LoggingHelper
+    include SDK::Diagnostics
 
     attr_reader :rate_limits, :discarded_events, :last_client_report_sent
 

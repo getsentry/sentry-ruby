@@ -37,7 +37,7 @@ module Sentry
 
           Array(Sentry.configuration.rails.solid_queue_exclude_recurring_tasks).any? { |pattern| pattern === task.key.to_s }
         rescue StandardError => e
-          Sentry.sdk_logger.error(Sentry::LOGGER_PROGNAME) { "Could not check solid_queue_exclude_recurring_tasks for #{task.key}: #{e.class}: #{e.message}" }
+          Sentry::SDK::Diagnostics.log(:error) { "Could not check solid_queue_exclude_recurring_tasks for #{task.key}: #{e.class}: #{e.message}" }
           false
         end
 
@@ -56,7 +56,7 @@ module Sentry
 
           { "slug" => slug, "crontab" => config.schedule.value, "timezone" => config.timezone }.compact
         rescue StandardError => e
-          Sentry.sdk_logger.error(Sentry::LOGGER_PROGNAME) { "Not monitoring Solid Queue recurring task #{task.key}: #{e.class}: #{e.message}" }
+          Sentry::SDK::Diagnostics.log(:error) { "Not monitoring Solid Queue recurring task #{task.key}: #{e.class}: #{e.message}" }
           nil
         end
 
@@ -119,6 +119,6 @@ Sentry.register_patch(:solid_queue_recurring) do |config|
   if defined?(::SolidQueue) && defined?(::Rails.application) && ::Rails.application
     Sentry::Rails::SolidQueueRecurring.patch
   else
-    config.sdk_logger.warn(Sentry::LOGGER_PROGNAME) { "You tried to enable the Solid Queue recurring task integration but the `solid_queue` gem was not detected." }
+    Sentry::SDK::Diagnostics.log(:warn, logger: config.sdk_logger) { "You tried to enable the Solid Queue recurring task integration but the `solid_queue` gem was not detected." }
   end
 end
