@@ -31,4 +31,29 @@ RSpec.describe "Sentry + ActiveJob on the test adapter", type: :job, isolate: :g
       expect(consumer_data).not_to have_key("messaging.message.body.size")
     end
   end
+
+  context "when the job has a priority set" do
+    let(:configure_sentry) { proc { |config| config.traces_sample_rate = 1.0 } }
+
+    it "records messaging.message.body.size without duplicate key warnings" do
+      warnings = []
+      original_deprecated = Warning[:deprecated]
+      Warning[:deprecated] = true
+
+      allow(Warning).to receive(:warn).and_wrap_original do |original, message, **kwargs|
+        warnings << message
+        original.call(message, **kwargs) unless message.include?("duplicate key")
+      end
+
+      begin
+        successful_job.set(priority: 17).perform_later
+        drain
+      ensure
+        Warning[:deprecated] = original_deprecated
+      end
+
+      expect(warnings.select { |w| w.include?("duplicate key") }).to be_empty
+      expect(consumer_transaction.contexts.dig(:trace, :data, "messaging.message.body.size")).to be_a(Integer)
+    end
+  end
 end
