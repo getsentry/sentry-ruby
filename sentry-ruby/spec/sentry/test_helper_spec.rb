@@ -231,29 +231,54 @@ RSpec.describe Sentry::TestHelper do
 
   describe "#teardown_sentry_test" do
     before do
+      @original_client = Sentry.get_main_hub.current_client
       setup_sentry_test
     end
 
     it "clears stored events" do
+      transport = sentry_transport
       Sentry.capture_message("foobar")
 
       expect(sentry_events.count).to eq(1)
 
       teardown_sentry_test
 
-      expect(sentry_events.count).to eq(0)
+      expect(transport.events.count).to eq(0)
     end
 
     it "clears stored envelopes" do
+      transport = sentry_transport
       event = Sentry.get_current_client.event_from_message("foobar")
-      envelope = sentry_transport.envelope_from_event(event)
-      sentry_transport.send_envelope(envelope)
+      envelope = transport.envelope_from_event(event)
+      transport.send_envelope(envelope)
 
       expect(sentry_envelopes.count).to eq(1)
 
       teardown_sentry_test
 
-      expect(sentry_envelopes.count).to eq(0)
+      expect(transport.envelopes.count).to eq(0)
+    end
+
+    it "restores the original client on the main hub" do
+      teardown_sentry_test
+
+      expect(Sentry.get_main_hub.current_client).to equal(@original_client)
+      expect(Sentry.get_current_client.transport).to be_a(Sentry::HTTPTransport)
+    end
+
+    it "does not leave DUMMY_DSN or tracing enabled when initialized with a nil DSN" do
+      teardown_sentry_test
+
+      Sentry.init do |config|
+        config.dsn = nil
+        config.traces_sample_rate = 1.0
+      end
+
+      setup_sentry_test
+      teardown_sentry_test
+
+      expect(Sentry.get_main_hub.current_client.configuration.dsn).to be_nil
+      expect(Sentry.start_transaction(name: "after")).to be_nil
     end
 
     it "clears the scope" do
