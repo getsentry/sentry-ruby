@@ -91,10 +91,6 @@ module Sentry
       @pending_items.size
     end
 
-    def clear!
-      @pending_items.clear
-    end
-
     private
 
     def reset_if_forked
