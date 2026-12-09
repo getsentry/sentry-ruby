@@ -202,6 +202,10 @@ module Sentry
     # @return [Logger]
     attr_accessor :sdk_logger
 
+    def sdk_logger_output?(logger)
+      logger.equal?(sdk_logger)
+    end
+
     # File path for DebugTransport to log events to. If not set, defaults to a temporary file.
     # This is useful for debugging and testing purposes.
     # @return [String, nil]

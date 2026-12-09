@@ -86,6 +86,26 @@ RSpec.describe "Rails.logger with :logger patch" do
         expect(log_messages).not_to include("Internal Sentry message")
       end
 
+      it "keeps public SDK logger writes local when the SDK uses a Rails logger" do
+        output = StringIO.new
+        sink = ActiveSupport::Logger.new(output)
+        sdk_logger = if defined?(ActiveSupport::BroadcastLogger)
+                       ActiveSupport::BroadcastLogger.new(sink)
+        else
+          sink
+        end
+        Sentry.configuration.sdk_logger = sdk_logger
+
+        Sentry.sdk_logger.info("SDK diagnostic")
+        Rails.logger.info("Application message")
+        Sentry.get_current_client.log_event_buffer.flush
+
+        expect(output.string).to include("SDK diagnostic")
+        log_messages = sentry_logs.map { |log| log[:body] }
+        expect(log_messages).to include("Application message")
+        expect(log_messages).not_to include("SDK diagnostic")
+      end
+
       it "strips whitespace from log messages" do
         Rails.logger.info("  Message with whitespace  ")
 

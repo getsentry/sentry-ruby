@@ -50,33 +50,21 @@ RSpec.describe Sentry::Rails, type: :request, isolate: true do
 
     describe "logger detection" do
       it "sets a duplicated Rails logger as the SDK's logger" do
-        if Gem::Version.new(Rails.version) > Gem::Version.new("7.1.0.beta")
-          expect(Sentry.configuration.sdk_logger).to be_a(ActiveSupport::BroadcastLogger)
+        sdk_logger = Sentry.configuration.sdk_logger
+        expect(sdk_logger).to be_a(Rails.logger.class)
+        expect(sdk_logger.level).to eq(::Logger::DEBUG)
 
-          Sentry.configuration.sdk_logger.level = ::Logger::WARN
+        sdk_logger.level = ::Logger::WARN
 
-          # Configuring the SDK's logger should not affect the Rails logger
-          expect(Rails.logger.broadcasts.first).to be_a(ActiveSupport::Logger)
-          expect(Rails.logger.broadcasts.first.level).to eq(::Logger::DEBUG)
-          expect(Sentry.configuration.sdk_logger.level).to eq(::Logger::WARN)
-        else
-          expect(Sentry.configuration.sdk_logger).to be_a(ActiveSupport::Logger)
-
-          Sentry.configuration.sdk_logger.level = ::Logger::WARN
-
-          # Configuring the SDK's logger should not affect the Rails logger
-          expect(Rails.logger.level).to eq(::Logger::DEBUG)
-          expect(Sentry.configuration.sdk_logger.level).to eq(::Logger::WARN)
-        end
+        expect(Rails.logger.level).to eq(::Logger::DEBUG)
+        expect(sdk_logger.level).to eq(::Logger::WARN)
       end
 
-      it "doesn't cause error if Rails::Logger is not present during SDK initialization" do
+      it "logs a warning if Rails.logger is not present during SDK initialization" do
         rails_logger = Rails.logger
         Rails.logger = nil
 
-        Sentry.init
-
-        expect(Sentry.configuration.sdk_logger).to be_a(Sentry::Logger)
+        expect { Sentry.init }.to output(/sentry: .*sentry-rails can't detect Rails.logger/).to_stdout_from_any_process
       ensure
         Rails.logger = rails_logger
       end
@@ -303,10 +291,14 @@ RSpec.describe Sentry::Rails, type: :request, isolate: true do
       end
     end
 
-    let(:logger) { ::Logger.new(nil) }
+    let(:logger_output) { StringIO.new }
+    let(:logger) { ::Logger.new(logger_output) }
 
     it "respects the logger set by user" do
-      expect(Sentry.configuration.sdk_logger).to be(logger)
+      expect(Sentry.configuration.sdk_logger).to equal(logger)
+      Sentry.configuration.sdk_logger.info("SDK diagnostic")
+
+      expect(logger_output.string).to include("SDK diagnostic")
     end
   end
 

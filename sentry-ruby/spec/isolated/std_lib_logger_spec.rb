@@ -45,6 +45,27 @@ RSpec.describe Sentry::StdLibLogger, order: :defined do
       end
     end
 
+    it "keeps writes to the configured SDK logger local" do
+      output = StringIO.new
+      sdk_logger = ::Logger.new(output, progname: "diagnostics")
+      sdk_logger.formatter = ->(severity, _time, progname, message) { "#{severity} #{progname}: #{message}\n" }
+      Sentry.configuration.sdk_logger = sdk_logger
+
+      expect(Sentry.configuration.sdk_logger).to equal(sdk_logger)
+      expect(Sentry.sdk_logger).to equal(sdk_logger)
+      Sentry.configuration.sdk_logger.info("direct diagnostic")
+      Sentry.sdk_logger.warn { "lazy diagnostic" }
+      Sentry.sdk_logger.add(::Logger::ERROR, "added diagnostic", "custom")
+      sdk_logger.debug("custom") { "block diagnostic" }
+      Sentry.sdk_logger << "raw diagnostic"
+
+      expect(output.string).to eq("INFO diagnostics: direct diagnostic\nWARN diagnostics: lazy diagnostic\nERROR custom: added diagnostic\nDEBUG custom: block diagnostic\nraw diagnostic")
+      expect(sentry_logs).to be_empty
+
+      logger.info("application message")
+      expect(sentry_logs.last[:body]).to eq("application message")
+    end
+
     context "when logger level is set to warn" do
       before do
         logger.level = ::Logger::WARN

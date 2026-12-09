@@ -9,7 +9,30 @@ require "sentry/rails/log_subscribers/active_record_subscriber"
 require "sentry/rails/log_subscribers/action_controller_subscriber"
 
 module Sentry
+  module Rails
+    module SDKLoggerConfiguration
+      def sdk_logger_output?(logger)
+        super || broadcast_logger_output?(sdk_logger, logger)
+      end
+
+      private
+
+      def broadcast_logger_output?(output, logger, visited = nil)
+        return true if logger.equal?(output)
+        return false unless defined?(::ActiveSupport::BroadcastLogger) && ::ActiveSupport::BroadcastLogger === output
+
+        visited ||= {}.compare_by_identity
+        return false if visited[output]
+
+        visited[output] = true
+        output.broadcasts.any? { |destination| broadcast_logger_output?(destination, logger, visited) }
+      end
+    end
+  end
+
   class Configuration
+    prepend Sentry::Rails::SDKLoggerConfiguration
+
     attr_reader :rails
 
     after(:initialize) do

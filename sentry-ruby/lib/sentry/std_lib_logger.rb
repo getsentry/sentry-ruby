@@ -24,6 +24,9 @@ module Sentry
       # Only process logs that meet or exceed the logger's level
       return result if severity < level
 
+      configuration = Sentry.configuration
+      return result if configuration.sdk_logger_output?(self)
+
       # exclude sentry SDK logs -- to prevent recursive log action,
       # do not process internal logs again
       if message.nil? && progname != Sentry::Logger::PROGNAME
@@ -39,7 +42,7 @@ module Sentry
         message = message.to_s.strip
 
         if !message.nil? && message != Sentry::Logger::PROGNAME && method = SEVERITY_MAP[severity]
-          if filter = Sentry.configuration.std_lib_logger_filter
+          if filter = configuration.std_lib_logger_filter
             return result unless safe_dispatch_callback(
               "std_lib_logger_filter",
               filter,
