@@ -201,6 +201,23 @@ RSpec.describe Sentry::Net::HTTP do
       expect(response.code).to eq("200")
     end
 
+    it "supports square brackets in the path" do
+      stub_normal_response
+
+      uri = URI('http://example.com')
+      http = Net::HTTP.new(uri.host, uri.port)
+      request = Net::HTTP::Get.new('/companies/[id]/show?ids[]=1')
+
+      transaction = Sentry.start_transaction
+      Sentry.get_current_scope.set_span(transaction)
+
+      response = http.request(request)
+
+      expect(response.code).to eq("200")
+      request_span = transaction.span_recorder.spans.last
+      expect(request_span.data["url"]).to eq("http://example.com/companies/%5Bid%5D/show")
+    end
+
     it "adds sentry-trace header to the request header" do
       uri = URI("http://example.com/path")
       http = Net::HTTP.new(uri.host, uri.port)
