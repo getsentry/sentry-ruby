@@ -36,6 +36,7 @@ module Sentry
       @send_client_reports = configuration.send_client_reports
 
       if @send_client_reports
+        @client_report_mutex = Mutex.new
         @discarded_events = Hash.new(0)
         @last_client_report_sent = Time.now
       end
@@ -173,12 +174,11 @@ module Sentry
       return unless @send_client_reports
       return unless CLIENT_REPORT_REASONS.include?(reason)
 
-      @discarded_events[[reason, data_category]] += num
-
-      return unless num_bytes
-
-      byte_category = Envelope::Item.byte_data_category(data_category)
-      @discarded_events[[reason, byte_category]] += num_bytes if byte_category
+      byte_category = Envelope::Item.byte_data_category(data_category) if num_bytes
+      @client_report_mutex.synchronize do
+        @discarded_events[[reason, data_category]] += num
+        @discarded_events[[reason, byte_category]] += num_bytes if byte_category
+      end
     end
 
     def flush
@@ -196,10 +196,18 @@ module Sentry
 
     def fetch_pending_client_report(force: false)
       return nil unless @send_client_reports
-      return nil if !force && @last_client_report_sent > Time.now - CLIENT_REPORT_INTERVAL
-      return nil if @discarded_events.empty?
 
-      discarded_events_hash = @discarded_events.map do |key, val|
+      discarded_events = @client_report_mutex.synchronize do
+        return nil if !force && @last_client_report_sent > Time.now - CLIENT_REPORT_INTERVAL
+        return nil if @discarded_events.empty?
+
+        pending_events = @discarded_events
+        @discarded_events = Hash.new(0)
+        @last_client_report_sent = Time.now
+        pending_events
+      end
+
+      discarded_events_hash = discarded_events.map do |key, val|
         reason, category = key
         { reason: reason, category: category, quantity: val }
       end
@@ -209,9 +217,6 @@ module Sentry
         timestamp: Sentry.utc_now.iso8601,
         discarded_events: discarded_events_hash
       }
-
-      @discarded_events = Hash.new(0)
-      @last_client_report_sent = Time.now
 
       [item_header, item_payload]
     end
