@@ -33,6 +33,14 @@ RSpec.describe Sentry::Scope do
     end
   end
 
+  describe ".runtime_context" do
+    it "doesn't freeze strings it doesn't own" do
+      described_class.runtime_context
+
+      expect(RbConfig::CONFIG["ruby_install_name"]).not_to be_frozen
+    end
+  end
+
   describe "#dup" do
     it "copies the values instead of just references to values" do
       copy = subject.dup
@@ -57,6 +65,34 @@ RSpec.describe Sentry::Scope do
       expect(subject.transaction_source).to eq(nil)
       expect(subject.span).to eq(nil)
       expect(subject.attributes).to eq({})
+    end
+
+    it "shares the frozen os and runtime contexts instead of copying them" do
+      copy = subject.dup
+
+      expect(copy.contexts[:os]).to be(subject.contexts[:os])
+      expect(copy.contexts[:runtime]).to be(subject.contexts[:runtime])
+      expect(copy.contexts[:os]).to be_frozen
+      expect(copy.contexts[:runtime]).to be_frozen
+    end
+
+    it "deep-copies other contexts, even frozen ones" do
+      subject.set_context(:app, { deps: [] }.freeze)
+      copy = subject.dup
+
+      copy.contexts[:app][:deps] << "leak"
+
+      expect(subject.contexts[:app]).to eq({ deps: [] })
+    end
+
+    it "deep-copies contexts that are not frozen" do
+      subject.set_context(:character, { name: "John", traits: { age: 25 } })
+      copy = subject.dup
+
+      copy.contexts[:character][:name] << " Doe"
+      copy.contexts[:character][:traits][:age] = 26
+
+      expect(subject.contexts[:character]).to eq({ name: "John", traits: { age: 25 } })
     end
 
     it "copies event_processors so mutations don't affect the original" do
@@ -310,6 +346,17 @@ RSpec.describe Sentry::Scope do
       attachment = event.attachments.first
       expect(attachment.filename).to eql("test.txt")
       expect(attachment.bytes).to eql("file-data")
+    end
+
+    it "gives the event its own os and runtime contexts" do
+      subject.apply_to_event(event)
+
+      event.contexts[:os][:name] = "changed"
+      event.contexts[:runtime][:extra] = 1
+
+      expect(event.contexts[:os]).not_to be_frozen
+      expect(described_class.os_context[:name]).not_to eq("changed")
+      expect(described_class.runtime_context).not_to have_key(:extra)
     end
 
     it "does not apply the contextual data to a check-in event" do
