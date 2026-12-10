@@ -4,6 +4,7 @@ module Sentry
   class Span
     module DataConventions
       GEN_AI_OPERATION_NAME = "gen_ai.operation.name"
+      GEN_AI_CONVERSATION_ID = "gen_ai.conversation.id"
       GEN_AI_PROVIDER_NAME = "gen_ai.provider.name"
       GEN_AI_REQUEST_MODEL = "gen_ai.request.model"
       GEN_AI_REQUEST_TEMPERATURE = "gen_ai.request.temperature"
