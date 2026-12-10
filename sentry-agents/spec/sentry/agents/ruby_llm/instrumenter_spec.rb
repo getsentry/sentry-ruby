@@ -12,6 +12,10 @@ class WeatherTool < RubyLLM::Tool
   end
 end
 
+class SupportAgent < RubyLLM::Agent
+  model "gpt-4o"
+end
+
 RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
   before do
     RubyLLM.config.instrumenter = nil
@@ -244,6 +248,40 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     allow_any_instance_of(RubyLLM::Provider).to receive(:complete).and_raise("boom")
 
     expect { new_chat.ask("hello") }.to raise_error(RuntimeError, "boom")
+  end
+
+  describe "agents" do
+    before do
+      RubyLLM.config.openai_api_key = "test"
+    end
+
+    it "creates an invoke_agent span with chat and tool descendants" do
+      chat = SupportAgent.chat.with_tools(WeatherTool)
+
+      ask_chat(response: tool_responses, chat: chat)
+
+      event = transaction_event
+      root_trace = event.contexts[:trace]
+      expect(root_trace[:op]).to eq("gen_ai.invoke_agent")
+      expect(root_trace[:data]["gen_ai.agent.name"]).to eq("SupportAgent")
+      expect(event.spans.map { |span| span[:op] }).to contain_exactly(
+        "gen_ai.chat",
+        "gen_ai.chat",
+        "gen_ai.execute_tool"
+      )
+      expect(event.spans.map { |span| span[:data]["gen_ai.agent.name"] }).to all(eq("SupportAgent"))
+    end
+
+    it "creates an invoke_agent span for every chat turn" do
+      chat = SupportAgent.chat
+      ask_chat(chat: chat)
+      ask_chat(chat: chat)
+
+      Sentry.get_current_client.flush
+      events = sentry_events.select { |item| item.is_a?(Sentry::TransactionEvent) }
+      expect(events.size).to eq(2)
+      expect(events.map { |event| event.contexts[:trace][:op] }).to all(eq("gen_ai.invoke_agent"))
+    end
   end
 
   describe "workflows" do

@@ -7,9 +7,11 @@ module Sentry
   module Agents
     module RubyLLM
       class Instrumenter
+        AGENT_EVENT = "agent.ruby_llm"
         CHAT_EVENT = "chat.ruby_llm"
         TOOL_EVENT = "tool_call.ruby_llm"
         USAGE_EVENT = "usage.ruby_llm"
+        AGENT_OPERATION = "gen_ai.invoke_agent"
         OPERATION = "gen_ai.chat"
         TOOL_OPERATION = "gen_ai.execute_tool"
         ORIGIN = "auto.ai.ruby_llm"
@@ -20,6 +22,8 @@ module Sentry
 
         def instrument(name, payload)
           case name.to_s
+          when AGENT_EVENT
+            with_agent_span(payload) { yield } if block_given?
           when CHAT_EVENT
             with_chat_span(payload) { yield } if block_given?
           when TOOL_EVENT
@@ -48,6 +52,10 @@ module Sentry
         end
 
         private
+
+        def with_agent_span(payload)
+          with_operation_span(payload, AGENT_OPERATION, agent_description(payload)) { yield }
+        end
 
         def with_chat_span(payload)
           with_operation_span(payload, OPERATION, span_description(payload)) { yield }
@@ -96,6 +104,8 @@ module Sentry
 
         def set_request_data(span, payload, operation)
           case operation
+          when AGENT_OPERATION
+            set_agent_request_data(span, payload)
           when OPERATION
             set_chat_request_data(span, payload)
           when TOOL_OPERATION
@@ -105,9 +115,16 @@ module Sentry
           Sentry.sdk_logger.debug(Sentry::LOGGER_PROGNAME) { "Failed to set RubyLLM request data: #{e}" }
         end
 
+        def set_agent_request_data(span, payload)
+          span.set_data(Sentry::Span::DataConventions::GEN_AI_OPERATION_NAME, "invoke_agent")
+          set_pipeline_data(span, payload)
+          set_agent_data(span, payload)
+        end
+
         def set_chat_request_data(span, payload)
           span.set_data(Sentry::Span::DataConventions::GEN_AI_OPERATION_NAME, "chat")
           set_pipeline_data(span, payload)
+          set_agent_data(span, payload)
 
           if provider = provider_name(payload[:provider])
             span.set_data(Sentry::Span::DataConventions::GEN_AI_PROVIDER_NAME, provider)
@@ -152,6 +169,7 @@ module Sentry
         def set_tool_request_data(span, payload)
           span.set_data(Sentry::Span::DataConventions::GEN_AI_OPERATION_NAME, "execute_tool")
           set_pipeline_data(span, payload)
+          set_agent_data(span, payload)
 
           if tool_name = payload[:tool_name] || payload[:tool]&.name
             span.set_data(Sentry::Span::DataConventions::GEN_AI_TOOL_NAME, tool_name.to_s)
@@ -179,6 +197,12 @@ module Sentry
         def set_pipeline_data(span, payload)
           if pipeline_name = payload[:workflow_name]
             span.set_data(Sentry::Span::DataConventions::GEN_AI_PIPELINE_NAME, pipeline_name.to_s)
+          end
+        end
+
+        def set_agent_data(span, payload)
+          if agent_name = payload[:agent_name]
+            span.set_data(Sentry::Span::DataConventions::GEN_AI_AGENT_NAME, agent_name.to_s)
           end
         end
 
@@ -244,6 +268,11 @@ module Sentry
 
           previous = span.data[key]
           span.set_data(key, previous.nil? ? value : previous + value)
+        end
+
+        def agent_description(payload)
+          agent_name = payload[:agent_name]
+          agent_name ? "invoke_agent #{agent_name}" : "invoke_agent"
         end
 
         def span_description(payload)
