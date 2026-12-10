@@ -269,6 +269,15 @@ RSpec.shared_examples "telemetry event buffer" do |event_factory:, max_items_con
 
       expect(string_io.string).to include("exceeded max capacity, dropping event")
     end
+
+    it "does not recurse when sdk_logger adds telemetry while logging a drop" do
+      max_items_before_drop.times { subject.add_item(event) }
+
+      allow(sdk_logger).to receive(:debug) { subject.add_item(event) }
+
+      expect { subject.add_item(event) }.not_to raise_error
+      expect(sdk_logger).to have_received(:debug).once
+    end
   end
 
   describe "re-entrancy protection" do
