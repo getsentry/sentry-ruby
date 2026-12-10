@@ -24,6 +24,7 @@ RSpec.describe Sentry::Scope do
       expect(subject.fingerprint).to eq([])
       expect(subject.transaction_name).to eq(nil)
       expect(subject.transaction_source).to eq(nil)
+      expect(subject.conversation_id).to eq(nil)
       expect(subject.propagation_context).to be_a(Sentry::PropagationContext)
     end
 
@@ -57,6 +58,12 @@ RSpec.describe Sentry::Scope do
       expect(subject.transaction_source).to eq(nil)
       expect(subject.span).to eq(nil)
       expect(subject.attributes).to eq({})
+    end
+
+    it "copies the conversation ID" do
+      subject.set_conversation_id("conv_123")
+
+      expect(subject.dup.conversation_id).to eq("conv_123")
     end
 
     it "copies event_processors so mutations don't affect the original" do
@@ -143,6 +150,7 @@ RSpec.describe Sentry::Scope do
       subject.set_span(Sentry::Transaction.new(op: "foo"))
       subject.set_fingerprint(["foo"])
       subject.set_attribute("foo", "bar")
+      subject.set_conversation_id("conv_123")
       scope_id = subject.object_id
 
       subject.clear
@@ -159,6 +167,7 @@ RSpec.describe Sentry::Scope do
       expect(subject.transaction_source).to eq(nil)
       expect(subject.span).to eq(nil)
       expect(subject.attributes).to eq({})
+      expect(subject.conversation_id).to eq(nil)
     end
   end
 

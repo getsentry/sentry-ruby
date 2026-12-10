@@ -78,6 +78,26 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     expect(data["gen_ai.response.finish_reasons"]).to eq(["stop"])
   end
 
+  it "links AI spans to the current conversation" do
+    Sentry.set_conversation_id("conv_123")
+    ask_chat(response: tool_responses, chat: new_chat(tools: [WeatherTool]))
+
+    event = transaction_event
+    expect(event.contexts[:trace][:data]["gen_ai.conversation.id"]).to eq("conv_123")
+    expect(event.spans.map { |span| span[:data]["gen_ai.conversation.id"] }).to all(eq("conv_123"))
+  end
+
+  it "links agent spans with RubyLLM's stable chat ID" do
+    RubyLLM.config.openai_api_key = "test"
+    chat = SupportAgent.chat
+    allow(chat.instance_variable_get(:@run)).to receive(:chat_id).and_return(123)
+    ask_chat(chat: chat)
+
+    event = transaction_event
+    expect(event.contexts[:trace][:data]["gen_ai.conversation.id"]).to eq("123")
+    expect(Sentry.get_current_scope.conversation_id).to be_nil
+  end
+
   it "serializes function and provider tool definitions" do
     ask_chat(
       chat: new_chat(
@@ -255,7 +275,45 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
       RubyLLM.config.openai_api_key = "test"
     end
 
+    it "keeps inferred conversation IDs local to each agent run" do
+      key = "gen_ai.conversation.id"
+      [101, 202].each do |chat_id|
+        chat = SupportAgent.chat.with_tools(WeatherTool)
+        allow(chat.instance_variable_get(:@run)).to receive(:chat_id).and_return(chat_id)
+        ask_chat(response: tool_responses, chat: chat)
+      end
+
+      Sentry.get_current_client.flush
+      events = sentry_events.grep(Sentry::TransactionEvent)
+      expect(events.map { |event| event.contexts[:trace][:data][key] }).to eq(["101", "202"])
+      events.each do |event|
+        expect(event.spans.map { |span| span[:op] }).to contain_exactly("gen_ai.chat", "gen_ai.chat", "gen_ai.execute_tool")
+        expect(event.spans.map { |span| span[:data][key] }).to all(eq(event.contexts[:trace][:data][key]))
+      end
+      expect(Sentry.get_current_scope.conversation_id).to be_nil
+    end
+
+    it "clears the inferred conversation ID when an agent raises" do
+      expect do
+        RubyLLM.config.instrumenter.instrument("agent.ruby_llm", { chat_id: 101 }) { raise "boom" }
+      end.to raise_error(RuntimeError, "boom")
+
+      expect(Sentry.get_current_scope.conversation_id).to be_nil
+    end
+
+    it "preserves an explicit conversation ID over RubyLLM's chat ID" do
+      Sentry.set_conversation_id("conv_123")
+      chat = SupportAgent.chat
+      allow(chat.instance_variable_get(:@run)).to receive(:chat_id).and_return(101)
+
+      ask_chat(chat: chat)
+
+      expect(transaction_event.contexts[:trace][:data]["gen_ai.conversation.id"]).to eq("conv_123")
+      expect(Sentry.get_current_scope.conversation_id).to eq("conv_123")
+    end
+
     it "creates an invoke_agent span with chat and tool descendants" do
+      Sentry.set_conversation_id("conv_123")
       chat = SupportAgent.chat.with_tools(WeatherTool)
 
       ask_chat(response: tool_responses, chat: chat)
@@ -264,12 +322,24 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
       root_trace = event.contexts[:trace]
       expect(root_trace[:op]).to eq("gen_ai.invoke_agent")
       expect(root_trace[:data]["gen_ai.agent.name"]).to eq("SupportAgent")
+      expect(root_trace[:data]["gen_ai.conversation.id"]).to eq("conv_123")
       expect(event.spans.map { |span| span[:op] }).to contain_exactly(
         "gen_ai.chat",
         "gen_ai.chat",
         "gen_ai.execute_tool"
       )
       expect(event.spans.map { |span| span[:data]["gen_ai.agent.name"] }).to all(eq("SupportAgent"))
+    end
+
+    it "propagates the request's conversation ID to concurrent tool threads" do
+      Thread.new do
+        Sentry.set_conversation_id("conv_123")
+        chat = SupportAgent.chat.with_tools(WeatherTool).with_tool_options(concurrency: :threads)
+        ask_chat(response: concurrent_tool_responses, chat: chat)
+      end.value
+
+      tool_spans = transaction_event.spans.select { |span| span[:op] == "gen_ai.execute_tool" }
+      expect(tool_spans.map { |span| span[:data]["gen_ai.conversation.id"] }).to eq(["conv_123", "conv_123"])
     end
 
     it "creates an invoke_agent span for every chat turn" do

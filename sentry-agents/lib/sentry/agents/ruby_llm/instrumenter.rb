@@ -37,16 +37,17 @@ module Sentry
         end
 
         def capture_context
-          return unless Sentry.initialized?
-
-          Sentry.get_current_scope&.get_span
+          scope = Sentry.get_current_scope
+          [scope.get_span, scope.conversation_id] if scope
         end
 
-        def with_context(span)
-          return yield unless span
+        def with_context(context)
+          return yield unless context
 
+          span, conversation_id = context
           Sentry.with_scope do |scope|
-            scope.set_span(span)
+            scope.set_span(span) if span
+            scope.set_conversation_id(conversation_id)
             yield
           end
         end
@@ -54,7 +55,23 @@ module Sentry
         private
 
         def with_agent_span(payload)
-          with_operation_span(payload, AGENT_OPERATION, agent_description(payload)) { yield }
+          with_conversation_id(payload[:chat_id]) do
+            with_operation_span(payload, AGENT_OPERATION, agent_description(payload)) { yield }
+          end
+        end
+
+        def with_conversation_id(conversation_id)
+          scope = Sentry.get_current_scope
+          return yield unless conversation_id && scope
+          return yield if scope.conversation_id
+
+          scope.set_conversation_id(conversation_id.to_s)
+
+          begin
+            yield
+          ensure
+            scope.set_conversation_id(nil)
+          end
         end
 
         def with_chat_span(payload)
@@ -97,9 +114,16 @@ module Sentry
 
         def execute_span(span, payload, operation)
           set_request_data(span, payload, operation)
+          set_conversation_id(span)
           yield
         ensure
           set_response_data(span, payload, operation)
+        end
+
+        def set_conversation_id(span)
+          if conversation_id = Sentry.get_current_scope&.conversation_id
+            span.set_data(Sentry::Span::DataConventions::GEN_AI_CONVERSATION_ID, conversation_id)
+          end
         end
 
         def set_request_data(span, payload, operation)

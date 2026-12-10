@@ -77,6 +77,14 @@ RSpec.describe Sentry::Scope do
     end
   end
 
+  describe "#set_conversation_id" do
+    it "sets the conversation ID" do
+      subject.set_conversation_id("conv_123")
+
+      expect(subject.conversation_id).to eq("conv_123")
+    end
+  end
+
   describe "#set_extras" do
     it "raises error when passed non-hash argument" do
       expect do
