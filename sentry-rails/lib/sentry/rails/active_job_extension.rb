@@ -150,7 +150,10 @@ module Sentry
       end
 
       def body_size(payload)
-        JSON.generate(payload).bytesize if payload
+        return unless payload
+
+        serialized = payload.is_a?(Hash) ? payload.select { |key, _| key.is_a?(String) } : payload
+        JSON.generate(serialized).bytesize
       rescue StandardError
         nil
       end
