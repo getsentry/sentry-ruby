@@ -29,6 +29,7 @@ module Sentry
       :attachments,
       :propagation_context,
       :attributes,
+      :conversation_id,
       :flags
     ]
 
@@ -177,6 +178,7 @@ module Sentry
       self.propagation_context = scope.propagation_context
       self.attachments = scope.attachments
       self.attributes = scope.attributes
+      self.conversation_id = scope.conversation_id
       self.flags = scope.flags.dup
     end
 
@@ -338,6 +340,13 @@ module Sentry
       @transaction_source = source
     end
 
+    # Sets the conversation ID for future AI spans.
+    # @param conversation_id [String, nil]
+    # @return [void]
+    def set_conversation_id(conversation_id)
+      @conversation_id = conversation_id
+    end
+
     # Sets the currently active session on the scope.
     # @param session [Session, nil]
     # @return [void]
@@ -441,6 +450,7 @@ module Sentry
       @session = nil
       @attachments = []
       @attributes = {}
+      @conversation_id = nil
       @flags = Utils::RingBuffer.new(MAX_FLAGS)
       generate_propagation_context
       set_new_breadcrumb_buffer

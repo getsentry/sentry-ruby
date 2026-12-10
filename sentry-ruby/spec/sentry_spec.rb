@@ -960,6 +960,14 @@ RSpec.describe Sentry do
     end
   end
 
+  describe ".set_conversation_id" do
+    it "sets the conversation ID on the current scope" do
+      described_class.set_conversation_id("conv_123")
+
+      expect(described_class.get_current_scope.conversation_id).to eq("conv_123")
+    end
+  end
+
   describe ".set_attributes" do
     it "adds attributes to the current scope" do
       described_class.set_attributes("foo" => "bar", "baz" => 42)

@@ -54,7 +54,18 @@ module Sentry
         private
 
         def with_agent_span(payload)
-          with_operation_span(payload, AGENT_OPERATION, agent_description(payload)) { yield }
+          with_conversation_id(payload[:chat_id]) do
+            with_operation_span(payload, AGENT_OPERATION, agent_description(payload)) { yield }
+          end
+        end
+
+        def with_conversation_id(conversation_id)
+          if conversation_id && Sentry.initialized?
+            scope = Sentry.get_current_scope
+            scope.set_conversation_id(conversation_id.to_s) if scope && !scope.conversation_id
+          end
+
+          yield
         end
 
         def with_chat_span(payload)
@@ -97,9 +108,16 @@ module Sentry
 
         def execute_span(span, payload, operation)
           set_request_data(span, payload, operation)
+          set_conversation_id(span)
           yield
         ensure
           set_response_data(span, payload, operation)
+        end
+
+        def set_conversation_id(span)
+          if conversation_id = Sentry.get_current_scope&.conversation_id
+            span.set_data(Sentry::Span::DataConventions::GEN_AI_CONVERSATION_ID, conversation_id)
+          end
         end
 
         def set_request_data(span, payload, operation)
