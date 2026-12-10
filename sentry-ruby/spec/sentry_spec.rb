@@ -1444,6 +1444,15 @@ RSpec.describe Sentry do
       ENV.delete('KAMAL_VERSION')
     end
 
+    it 'uses `LARAVEL_CLOUD_COMMIT_SHA` env variable' do
+      ENV['LARAVEL_CLOUD_COMMIT_SHA'] = 'CLOUD_SHA'
+
+      described_class.init
+      expect(described_class.configuration.release).to eq('CLOUD_SHA')
+
+      ENV.delete('LARAVEL_CLOUD_COMMIT_SHA')
+    end
+
     context "when git is available" do
       before do
         allow(File).to receive(:directory?).and_return(false)
