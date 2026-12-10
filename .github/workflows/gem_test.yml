@@ -37,7 +37,14 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - id: set
-        run: echo "include=$(jq -c . ${{ inputs.gem }}/test-matrix.json)" >> "$GITHUB_OUTPUT"
+        env:
+          GEM: ${{ inputs.gem }}
+        run: |
+          if [[ ! "$GEM" =~ ^[[:alnum:]_-]+$ ]] || [[ ! -f "$GEM/test-matrix.json" ]]; then
+            printf 'Invalid gem directory: %s\n' "$GEM" >&2
+            exit 1
+          fi
+          echo "include=$(jq -c . -- "$GEM/test-matrix.json")" >> "$GITHUB_OUTPUT"
 
   # Builds one Bundler download cache (gems, compiled extensions, git checkouts,
   # index) covering every cell of the gem, so test jobs stop re-downloading the
@@ -50,8 +57,16 @@ jobs:
       CC: gcc-13
       CXX: g++-13
       BUNDLE_GLOBAL_GEM_CACHE: "true"
+      GEM: ${{ inputs.gem }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Validate gem directory
+        run: |
+          if [[ ! "$GEM" =~ ^[[:alnum:]_-]+$ ]] || [[ ! -f "$GEM/test-matrix.json" ]]; then
+            printf 'Invalid gem directory: %s\n' "$GEM" >&2
+            exit 1
+          fi
 
       - name: Check for an existing gem cache
         id: lookup
@@ -74,7 +89,7 @@ jobs:
       - name: Install every cell's gems
         if: steps.lookup.outputs.cache-hit != 'true'
         run: |
-          for cell in $(ruby bin/test --gem "${{ inputs.gem }}" -l); do
+          for cell in $(ruby bin/test --gem "$GEM" -l); do
             ruby bin/test --cell "$cell" --install-only
           done
 
