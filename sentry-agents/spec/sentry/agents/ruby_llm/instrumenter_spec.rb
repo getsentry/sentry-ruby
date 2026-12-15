@@ -78,6 +78,26 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     expect(data["gen_ai.response.finish_reasons"]).to eq(["stop"])
   end
 
+  it "links AI spans to the current conversation" do
+    Sentry.set_conversation_id("conv_123")
+    ask_chat(response: tool_responses, chat: new_chat(tools: [WeatherTool]))
+
+    event = transaction_event
+    expect(event.contexts[:trace][:data]["gen_ai.conversation.id"]).to eq("conv_123")
+    expect(event.spans.map { |span| span[:data]["gen_ai.conversation.id"] }).to all(eq("conv_123"))
+  end
+
+  it "links agent spans with RubyLLM's stable chat ID" do
+    RubyLLM.config.openai_api_key = "test"
+    chat = SupportAgent.chat
+    allow(chat.instance_variable_get(:@run)).to receive(:chat_id).and_return(123)
+    ask_chat(chat: chat)
+
+    event = transaction_event
+    expect(event.contexts[:trace][:data]["gen_ai.conversation.id"]).to eq("123")
+    expect(Sentry.get_current_scope.conversation_id).to eq("123")
+  end
+
   it "serializes function and provider tool definitions" do
     ask_chat(
       chat: new_chat(
@@ -256,6 +276,7 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     end
 
     it "creates an invoke_agent span with chat and tool descendants" do
+      Sentry.set_conversation_id("conv_123")
       chat = SupportAgent.chat.with_tools(WeatherTool)
 
       ask_chat(response: tool_responses, chat: chat)
@@ -264,6 +285,7 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
       root_trace = event.contexts[:trace]
       expect(root_trace[:op]).to eq("gen_ai.invoke_agent")
       expect(root_trace[:data]["gen_ai.agent.name"]).to eq("SupportAgent")
+      expect(root_trace[:data]["gen_ai.conversation.id"]).to eq("conv_123")
       expect(event.spans.map { |span| span[:op] }).to contain_exactly(
         "gen_ai.chat",
         "gen_ai.chat",

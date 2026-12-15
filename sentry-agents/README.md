@@ -32,6 +32,16 @@ gem "sentry-agents"
 
 `RubyLLM.workflow` and its steps propagate `gen_ai.pipeline.name` to chat and tool spans without creating additional spans.
 
+## Conversations
+
+Set the same conversation ID for each request in a chat session to group its AI spans in Sentry:
+
+```ruby
+Sentry.set_conversation_id("conv_abc123")
+```
+
+The ID is applied to GenAI spans only. Pass `nil` to unset it. Persisted RubyLLM agent chats use their stable chat ID automatically; plain chats require an explicit ID.
+
 ## GenAI data collection
 
 Configure prompt and completion content independently:
