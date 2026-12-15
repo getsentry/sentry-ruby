@@ -24,6 +24,10 @@ Add the gem to your bundle:
 gem "sentry-agents"
 ```
 
+## Agent runs
+
+`RubyLLM::Agent` turns create `gen_ai.invoke_agent` spans. Nested agent runs are preserved, and each new turn on a chat creates its own span.
+
 ## Workflows
 
 `RubyLLM.workflow` and its steps propagate `gen_ai.pipeline.name` to chat and tool spans without creating additional spans.
