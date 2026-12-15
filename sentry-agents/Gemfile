@@ -8,4 +8,5 @@ eval_gemfile "../Gemfile.dev"
 gemspec
 
 gem "ruby_llm", "~> 2.2"
+gem "async", ">= 2.0"
 gem "sentry-ruby", path: "../sentry-ruby"
