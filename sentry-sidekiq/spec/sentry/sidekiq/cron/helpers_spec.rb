@@ -8,6 +8,7 @@ RSpec.describe Sentry::Sidekiq::Cron::Helpers do
     {
       "30 8 * * *" => ["30 8 * * *", nil],
       "30 8 * * * America/New_York" => ["30 8 * * *", "America/New_York"],
+      "30 8 * * * -0500" => ["30 8 * * *", "-0500"],
       "30 8 * * mon-fri UTC" => ["30 8 * * mon-fri", "UTC"],
       "0 30 8 * * *" => ["30 8 * * *", nil],
       "15 */5 * * * 1-5" => ["*/5 * * * 1-5", nil],

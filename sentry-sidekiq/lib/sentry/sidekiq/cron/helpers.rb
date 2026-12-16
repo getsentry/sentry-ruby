@@ -6,6 +6,7 @@ module Sentry
       module Helpers
         SECONDS_FIELD = %r{\A[\d*,/-]+\z}
         WEEKDAY_FIELD = %r{\A(?:[\d*?,/#%&-]|sun|mon|tue|wed|thu|fri|sat|l)+\z}i
+        UTC_OFFSET = /\A[+-]\d{2}:?\d{2}\z/
 
         # This is used by Cron::Job and Scheduler
         def self.monitor_config(cron)
@@ -27,7 +28,8 @@ module Sentry
         def self.seconds_crontab?(cron_parts)
           cron_parts.length == 6 &&
             cron_parts.first.match?(SECONDS_FIELD) &&
-            cron_parts.last.match?(WEEKDAY_FIELD)
+            cron_parts.last.match?(WEEKDAY_FIELD) &&
+            !cron_parts.last.match?(UTC_OFFSET)
         end
         private_class_method :seconds_crontab?
       end
