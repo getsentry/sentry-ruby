@@ -58,10 +58,15 @@ module Sentry
 
           # only patch if not explicitly included in job by user
           unless klass_const.send(:ancestors).include?(Sentry::Cron::MonitorCheckIns)
+            monitor_config = Sentry::Cron::FugitSchedule.from_cron(parsed_cron)
+
+            # schedules that can't be expressed as a Crons schedule get no monitor
+            return true if monitor_config.nil?
+
             klass_const.send(:include, Sentry::Cron::MonitorCheckIns)
             klass_const.send(:sentry_monitor_check_ins,
                              slug: name.to_s,
-                             monitor_config: Sentry::Sidekiq::Cron::Helpers.monitor_config(parsed_cron.original))
+                             monitor_config: monitor_config)
           end
 
           true

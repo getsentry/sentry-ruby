@@ -102,6 +102,38 @@ RSpec.describe Sentry::Sidekiq::Cron::Job do
     expect(ReportingWorker.ancestors).not_to include(Sentry::Cron::MonitorSchedule)
   end
 
+  describe 'monitor config' do
+    let(:worker) do
+      stub_const('CronScheduleJob', Class.new { include Sidekiq::Worker; def perform; end })
+    end
+
+    def save_job(cron)
+      Sidekiq::Cron::Job.new(name: 'cron_schedule', cron: cron, class: worker.name).save
+    end
+
+    {
+      '30 8 * * *' => '30 8 * * *',
+      '0 30 8 * * *' => '30 8 * * *',
+      '0 30 8 * * * Europe/Vienna' => '30 8 * * *'
+    }.each do |cron, crontab|
+      it "uses #{crontab.inspect} for #{cron.inspect}" do
+        expect(save_job(cron)).to eq(true)
+        expect(worker.sentry_monitor_config.schedule.value).to eq(crontab)
+      end
+    end
+
+    it 'converts a UTC offset to an IANA timezone' do
+      expect(save_job('30 8 * * * -0500')).to eq(true)
+      expect(worker.sentry_monitor_config.schedule.value).to eq('30 8 * * *')
+      expect(worker.sentry_monitor_config.timezone).to eq('Etc/GMT+5')
+    end
+
+    it 'does not add a monitor for a sub-minute schedule' do
+      expect(save_job('*/10 * * * * *')).to eq(true)
+      expect(worker.ancestors).not_to include(Sentry::Cron::MonitorCheckIns)
+    end
+  end
+
   describe 'sidekiq-cron' do
     it 'adds job to sidekiq within transaction' do
       job = Sidekiq::Cron::Job.new(name: 'test', cron: 'not a crontab', class: 'HappyWorkerForCron')
