@@ -36,6 +36,7 @@ module Sentry
       @before_send = before_send
 
       @pending_items = []
+      @overflowed = false
       @mutex = Mutex.new
 
       log_debug("[#{self.class}] Initialized buffer with max_items=#{@max_items}, flush_interval=#{FLUSH_INTERVAL}s")
@@ -63,6 +64,7 @@ module Sentry
       size_exceeded = @mutex.synchronize do
         if size >= @max_items_before_drop
           dropped = true
+          @overflowed = true
         else
           @pending_items << item
         end
@@ -71,7 +73,6 @@ module Sentry
       end
 
       if dropped
-        log_debug("[#{self.class}] exceeded max capacity, dropping event")
         @client.transport.record_lost_event(
           :queue_overflow,
           @data_category,
@@ -99,20 +100,25 @@ module Sentry
       # Discard items inherited from the parent to avoid duplicate delivery.
       @mutex = Mutex.new
       @pending_items = []
+      @overflowed = false
     end
 
     def flush_pending_items
+      overflowed = false
       pending_items = @mutex.synchronize do
         next if @pending_items.empty?
 
         items = @pending_items
         @pending_items = []
+        overflowed = @overflowed
+        @overflowed = false
         items
       end
 
       return unless pending_items
 
       log_debug("[#{self.class}] flushing #{pending_items.size} #{@event_class}")
+      log_debug("[#{self.class}] exceeded max capacity") if overflowed
       send_items(pending_items)
       self
     end
