@@ -201,8 +201,15 @@ module Sentry
     end
 
     def capture_check_in(slug, status, **options)
-      check_argument_type!(slug, ::String)
-      check_argument_includes!(status, Sentry::CheckInEvent::VALID_STATUSES)
+      unless slug.is_a?(::String)
+        current_client&.log_warn("capture_check_in called with invalid slug (#{slug.class}), expected String")
+        return
+      end
+
+      unless Sentry::CheckInEvent::VALID_STATUSES.include?(status)
+        current_client&.log_warn("capture_check_in called with invalid status (#{status.inspect}), expected one of #{Sentry::CheckInEvent::VALID_STATUSES.inspect}")
+        return
+      end
 
       return unless current_client
 
