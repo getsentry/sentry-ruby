@@ -17,6 +17,9 @@ module Sentry
       @excluded_exceptions = @excluded_exceptions.concat(Sentry::Rails::IGNORE_DEFAULT)
       @excluded_exceptions = @excluded_exceptions.concat(Sentry::Rails::RAILS_8_1_1_IGNORE_DEFAULT) if Gem::Version.new(::Rails.version) >= Gem::Version.new("8.1.1")
       @excluded_exceptions = @excluded_exceptions.concat(Sentry::Rails::PRE_RAILS_8_2_IGNORE_DEFAULT) if Gem::Version.new(::Rails.version) < Gem::Version.new("8.2.0")
+      if defined?(::GoodJob)
+        @excluded_exceptions.concat(Sentry::Rails::GOOD_JOB_IGNORE_DEFAULT)
+      end
 
       if ::Rails.logger
         if defined?(::ActiveSupport::BroadcastLogger) && ::Rails.logger.is_a?(::ActiveSupport::BroadcastLogger)
@@ -72,6 +75,11 @@ module Sentry
     # Rails 8.2 deprecated InvalidAuthenticityToken as an alias of the already ignored InvalidCrossOriginRequest
     PRE_RAILS_8_2_IGNORE_DEFAULT = [
       "ActionController::InvalidAuthenticityToken"
+    ].freeze
+
+    GOOD_JOB_IGNORE_DEFAULT = [
+      "GoodJob::ActiveJobExtensions::Concurrency::ConcurrencyExceededError",
+      "GoodJob::ActiveJobExtensions::Concurrency::ThrottleExceededError"
     ].freeze
 
     ACTIVE_SUPPORT_LOGGER_SUBSCRIPTION_ITEMS_DEFAULT = {
