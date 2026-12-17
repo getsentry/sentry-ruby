@@ -62,3 +62,5 @@ module Sentry
     end
   end
 end
+
+require "sentry/rails/good_job_extension"

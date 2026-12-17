@@ -63,6 +63,8 @@ RSpec.configure do |config|
   end
 
   config.before :each do
+    @active_job_extensions = Sentry::Rails.active_job_extensions.dup
+
     # Make sure we reset the env in case something leaks in
     ENV.delete('SENTRY_DSN')
     ENV.delete('SENTRY_CURRENT_ENV')
@@ -88,7 +90,7 @@ RSpec.configure do |config|
 
     reset_sentry_globals!
 
-    Sentry::Rails.active_job_extensions.clear
+    Sentry::Rails.active_job_extensions.replace(@active_job_extensions)
 
     Rails.application&.cleanup!
   end
