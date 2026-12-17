@@ -6,7 +6,6 @@ require "zlib"
 module Sentry
   class HTTPTransport < Transport
     GZIP_ENCODING = "gzip"
-    GZIP_THRESHOLD = 1024 * 30
     CONTENT_TYPE = "application/x-sentry-envelope"
 
     DEFAULT_DELAY = 60
@@ -31,7 +30,7 @@ module Sentry
     def send_data(data)
       encoding = ""
 
-      if should_compress?(data)
+      if should_compress?
         data = Zlib.gzip(data)
         encoding = GZIP_ENCODING
       end
@@ -171,8 +170,8 @@ module Sentry
       result
     end
 
-    def should_compress?(data)
-      @transport_configuration.encoding == GZIP_ENCODING && data.bytesize >= GZIP_THRESHOLD
+    def should_compress?
+      @transport_configuration.encoding == GZIP_ENCODING
     end
 
     # @param proxy [String, URI, Hash] Proxy config value passed into `config.transport`.
