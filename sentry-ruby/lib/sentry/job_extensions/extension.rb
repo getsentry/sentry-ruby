@@ -102,13 +102,14 @@ module Sentry
       # @param job [Object]
       # @param exception [Exception]
       # @return [Event, nil]
-      def capture_exception(job:, exception:, contexts: {}, tags: {}, extra: {}, **context)
+      def capture_exception(job:, exception:, contexts: {}, tags: {}, extra: {}, default_contexts: {}, **context)
         return unless Sentry.initialized?
 
         data = safely("collect the error data", fallback: EMPTY_ERROR_DATA) { normalized_error_data(error_data(job: job, exception: exception, **context)) }
         capturing_integration = safely("pick the capturing integration", fallback: @integration) { integration(job: job, **context) }
 
-        capturing_integration.capture_exception(exception, **merged_error_data(data, contexts: contexts, tags: tags, extra: extra))
+        options = merged_error_data(data, contexts: contexts, tags: tags, extra: extra, default_contexts: default_contexts)
+        capturing_integration.capture_exception(exception, **options)
       end
 
       # Runs a hook, logging its failure and returning `fallback` instead of raising.
@@ -315,10 +316,16 @@ module Sentry
       # same name entirely. The extension's tags and extra therefore leave out
       # keys the scope already has, and each extension context absorbs the scope
       # context of the same name before the caller's values are merged on top.
-      def merged_error_data(data, contexts:, tags:, extra:)
+      def merged_error_data(data, contexts:, tags:, extra:, default_contexts:)
         scope = Sentry.get_current_scope
 
         merged_contexts = contexts_with_scope_values(data[:contexts], scope.contexts).merge(contexts)
+        default_contexts.each do |name, fields|
+          existing_fields = merged_contexts.fetch(name) { scope.contexts.fetch(name, {}) }
+          existing_keys = existing_fields.keys.map(&:to_s)
+          missing_defaults = fields.reject { |key, _value| existing_keys.include?(key.to_s) }
+          merged_contexts[name] = missing_defaults.merge(existing_fields)
+        end
         options = {
           extra: without_scope_keys(data[:extra], scope.extra).merge(extra),
           tags: without_scope_keys(data[:tags], scope.tags).merge(tags),

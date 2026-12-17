@@ -89,6 +89,8 @@ module Sentry
       #
       # @see Sentry::JobExtensions::Extension#capture_exception
       def capture_exception(job:, exception:, contexts: {}, tags: {}, extra: {}, **context)
+        return unless Sentry.initialized?
+
         data = active_job_error_data(job)
 
         super(

@@ -45,7 +45,7 @@ RSpec.describe "Sentry + ActiveJob with a registered job extension", type: :job,
 
       def error_data(job:, exception:, **)
         {
-          contexts: { backend_error: { "retried" => true }, active_job: { job_id: "backend" } },
+          contexts: { backend_error: { "retried" => true }, active_job: { job_id: "backend", worker: "backend" } },
           tags: { "backend.error" => "yes", job_id: "backend", provider_job_id: "backend" },
           extra: { backend_attempts: 2, active_job: "backend" }
         }
@@ -98,8 +98,26 @@ RSpec.describe "Sentry + ActiveJob with a registered job extension", type: :job,
       expect(event.extra).to include(backend_attempts: 2, active_job: failing_job.name)
       expect(event.tags[:job_id]).to eq(event.extra[:job_id])
       expect(event.tags[:provider_job_id]).to eq(event.extra[:provider_job_id])
-      expect(event.contexts[:active_job][:job_id]).to eq(event.extra[:job_id])
+      expect(event.contexts[:active_job]).to eq(
+        job_class: failing_job.name,
+        job_id: event.extra[:job_id],
+        provider_job_id: event.extra[:provider_job_id],
+        queue: "default",
+        attempt: 3,
+        worker: "backend"
+      )
     end
+  end
+
+  it "does not read Good Job metadata on a job using another adapter" do
+    reads = []
+    failing_job.define_method(:good_job_labels) { reads << :labels }
+    Sentry.configuration.data_collection.queues = true
+
+    event = perform_failing_job
+
+    expect(reads).to be_empty
+    expect(event.contexts[:active_job]).not_to have_key(:labels)
   end
 
   describe "error data from an extension that does not call super" do
