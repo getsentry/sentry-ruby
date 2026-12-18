@@ -233,12 +233,12 @@ RSpec.describe Sentry::HTTPTransport do
       subject.send_data(data)
     end
 
-    it "doesn't compress small event" do
+    it "compresses small events" do
       sentry_stub_request(fake_response) do |request|
         expect(request["Content-Type"]).to eq("application/x-sentry-envelope")
-        expect(request["Content-Encoding"]).to eq("")
+        expect(request["Content-Encoding"]).to eq("gzip")
 
-        envelope = request.body
+        envelope = Zlib.gunzip(request.body)
         expect(envelope).to include(event.event_id)
         expect(envelope).to include("foobarbaz")
       end
