@@ -35,7 +35,9 @@
     },
     "ghcr.io/devcontainers/features/github-cli:latest": {},
     "ghcr.io/nils-geistmann/devcontainers-features/zsh:latest": {},
-    "ghcr.io/devcontainers-extra/features/mise:latest": {},
+    "ghcr.io/devcontainers-extra/features/mise:latest": {
+      "version": "2026.12.8"
+    },
     "./features/tools": {
       "rubyVersion": "${localEnv:RUBY_VERSION:4.0}"
     },
