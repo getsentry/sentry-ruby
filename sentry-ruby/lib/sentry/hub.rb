@@ -246,6 +246,12 @@ module Sentry
     def capture_metric(name:, type:, value:, unit: nil, attributes: nil, integration: nil)
       return unless current_client
 
+      # JSON has no NaN or Infinity, and one such value would fail the whole batch
+      if value.is_a?(Float) && !value.finite?
+        configuration.log_debug("[Metrics] Dropping metric #{name} with non-finite value #{value}")
+        return
+      end
+
       metric = MetricEvent.new(
         name: name,
         value: value,
