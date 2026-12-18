@@ -58,7 +58,9 @@ module Sentry
         event.tags = tags.merge(event.tags)
         event.user = user.merge(event.user)
         event.extra = extra.merge(event.extra)
-        event.contexts = contexts.merge(event.contexts)
+        # Events get their own copies of the shared os and runtime contexts, so
+        # before_send and event processors can still change them in place.
+        event.contexts = contexts.merge(event.contexts).transform_values { |context| shared_context?(context) ? context.dup : context }
         event.transaction = transaction_name if transaction_name
         event.transaction_info = { source: transaction_source } if transaction_source
         event.fingerprint = fingerprint
@@ -144,7 +146,9 @@ module Sentry
     def dup
       copy = super
       copy.breadcrumbs = breadcrumbs.dup
-      copy.contexts = contexts.deep_dup
+      # The os and runtime contexts are the same frozen hashes for the whole
+      # process: share them instead of copying them on every dup.
+      copy.contexts = contexts.transform_values { |context| shared_context?(context) ? context : context.deep_dup }
       copy.extra = extra.deep_dup
       copy.tags = tags.deep_dup
       copy.user = user.deep_dup
@@ -413,6 +417,10 @@ module Sentry
 
     private
 
+    def shared_context?(context)
+      context.equal?(self.class.os_context) || context.equal?(self.class.runtime_context)
+    end
+
     def add_feature_flag_to_span(name, result)
       return unless span
 
@@ -456,22 +464,22 @@ module Sentry
         @os_context ||=
           begin
             uname = Etc.uname
-            {
+            freeze_context({
               name: uname[:sysname] || RbConfig::CONFIG["host_os"],
               version: uname[:version],
               build: uname[:release],
               kernel_version: uname[:version],
               machine: uname[:machine]
-            }
+            })
           end
       end
 
       # @return [Hash]
       def runtime_context
-        @runtime_context ||= {
+        @runtime_context ||= freeze_context({
           name: RbConfig::CONFIG["ruby_install_name"],
           version: RUBY_DESCRIPTION || Sentry.sys_command("ruby -v")
-        }
+        })
       end
 
       # Returns the global event processors array.
@@ -488,6 +496,14 @@ module Sentry
       # @return [void]
       def add_global_event_processor(&block)
         global_event_processors << block
+      end
+
+      private
+
+      # Freezes a context whose values are all strings or nil, so Scope#dup can
+      # share it. Values are copied before freezing: some belong to RbConfig.
+      def freeze_context(context)
+        context.transform_values { |value| value.frozen? ? value : value.dup.freeze }.freeze
       end
     end
   end
