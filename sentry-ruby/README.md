@@ -95,7 +95,7 @@ To learn more about sampling transactions, please visit the [official documentat
 - [DelayedJob](https://docs.sentry.io/platforms/ruby/guides/delayed_job/)
 - [Resque](https://docs.sentry.io/platforms/ruby/guides/resque/)
 - [OpenTelemetry](https://docs.sentry.io/platforms/ruby/performance/instrumentation/opentelemetry/)
-- [Yabeda](https://docs.sentry.io/platforms/ruby/guides/yabeda/)
+- [Yabeda](https://docs.sentry.io/platforms/ruby/integrations/yabeda/)
 
 ### Enriching Events
 

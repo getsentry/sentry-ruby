@@ -26,5 +26,5 @@ targets:
           name: 'Sentry Yabeda SDK'
           sdkName: 'sentry.ruby.yabeda'
           packageUrl: 'https://rubygems.org/gems/sentry-yabeda'
-          mainDocsUrl: 'https://docs.sentry.io/platforms/ruby/guides/yabeda/'
+          mainDocsUrl: 'https://docs.sentry.io/platforms/ruby/integrations/yabeda/'
     - name: github
