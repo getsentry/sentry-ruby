@@ -453,7 +453,6 @@ module Sentry
     "release detection to work correctly, please run `heroku labs:enable runtime-dyno-metadata`"
 
     LOG_PREFIX = "** [Sentry] "
-    MODULE_SEPARATOR = "::"
     SKIP_INSPECTION_ATTRIBUTES = [:@linecache, :@stacktrace_builder]
 
     INSTRUMENTERS = [:sentry, :otel]
