@@ -375,6 +375,21 @@ RSpec.describe Sentry::Configuration do
 
       expect(subject.spotlight).to eq('https://my.remote.server:8080/stream')
     end
+
+    it 'ignores whitespace in `SENTRY_SPOTLIGHT`' do
+      ENV['SENTRY_SPOTLIGHT'] = ' TRUE '
+      expect(described_class.new.spotlight).to eq(true)
+
+      ENV['SENTRY_SPOTLIGHT'] = ' '
+      expect(described_class.new.spotlight).to eq(false)
+    end
+
+    it 'uses the URL in `SENTRY_SPOTLIGHT` when set to true' do
+      ENV['SENTRY_SPOTLIGHT'] = 'http://localhost:1234/stream'
+      subject.spotlight = true
+
+      expect(subject.spotlight).to eq('http://localhost:1234/stream')
+    end
   end
 
   describe "#debug" do

@@ -185,11 +185,15 @@ module Sentry
 
     # Whether to capture events and traces into Spotlight. Default is false.
     # If you set this to true, Sentry will send events and traces to the local
-    # Sidecar proxy at http://localhost:8969/stream.
+    # Sidecar proxy at the URL in `SENTRY_SPOTLIGHT`, or at http://localhost:8969/stream.
     # If you want to use a different Sidecar proxy address, set this to String
     # with the proxy URL.
     # @return [Boolean, String]
-    attr_accessor :spotlight
+    attr_reader :spotlight
+
+    def spotlight=(value)
+      @spotlight = value == true ? spotlight_from_env || true : value
+    end
 
     # You may provide your own LineCache for matching paths with source files.
     # This may be useful if you need to get source code from places other than the disk.
@@ -574,9 +578,7 @@ module Sentry
       self.strict_trace_continuation = false
       self.hub_isolation_level = :thread
 
-      spotlight_env = ENV["SENTRY_SPOTLIGHT"]
-      spotlight_bool = Sentry::Utils::EnvHelper.env_to_bool(spotlight_env, strict: true)
-      self.spotlight = spotlight_bool.nil? ? (spotlight_env || false) : spotlight_bool
+      self.spotlight = spotlight_from_env || false
       self.server_name = server_name_from_env
       self.instrumenter = :sentry
       self.trace_propagation_targets = [PROPAGATION_TARGETS_MATCH_ALL]
@@ -901,6 +903,15 @@ module Sentry
 
     def environment_from_env
       ENV["SENTRY_CURRENT_ENV"] || ENV["SENTRY_ENVIRONMENT"] || ENV["RAILS_ENV"] || ENV["RACK_ENV"] || "development"
+    end
+
+    # @return [Boolean, String, nil] nil if `SENTRY_SPOTLIGHT` isn't set
+    def spotlight_from_env
+      value = ENV["SENTRY_SPOTLIGHT"].to_s.strip
+      return if value.empty?
+
+      enabled = Sentry::Utils::EnvHelper.env_to_bool(value, strict: true)
+      enabled.nil? ? value : enabled
     end
 
     def server_name_from_env

@@ -74,26 +74,21 @@ RSpec.describe Sentry::SpotlightTransport do
   end
 
   describe '#send_data' do
-    it 'fails a maximum of three times and logs disable once' do
+    it 'logs one warning, pauses after a failure, and recovers' do
       string_io = StringIO.new
-      configuration.sdk_logger = Logger.new(string_io)
-      configuration.sdk_logger.level = :debug
+      configuration.sdk_logger = Logger.new(string_io, level: :warn)
+      request = stub_request(:post, 'http://localhost:8969/stream').to_raise(Errno::ECONNREFUSED)
 
-      allow(::Net::HTTP).to receive(:new).and_raise(Errno::ECONNREFUSED)
+      2.times { subject.send_data(data) }
+      expect(request).to have_been_requested.once
 
-      3.times do
-        expect do
-          subject.send_data(data)
-        end.to raise_error(Sentry::ExternalError)
-      end
+      Timecop.travel(Time.now + described_class::RETRY_DELAY) { subject.send_data(data) }
+      expect(request).to have_been_requested.twice
+      expect(string_io.string.scan('[Spotlight] Failed to send').size).to eq(1)
 
-      3.times do
-        expect do
-          subject.send_data(data)
-        end.not_to raise_error
-      end
-
-      expect(string_io.string.scan('sentry: [Spotlight] disabling because of too many request failures').size).to eq(1)
+      request.to_return(status: 200)
+      Timecop.travel(Time.now + 2 * described_class::RETRY_DELAY) { 2.times { subject.send_data(data) } }
+      expect(request).to have_been_requested.times(4)
     end
   end
 end

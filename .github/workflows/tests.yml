@@ -47,6 +47,31 @@ jobs:
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  spotlight:
+    name: Spotlight
+    needs: setup-mise
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ./.github/actions/setup-mise
+
+      - run: bundle install
+        working-directory: sentry-ruby/spec/spotlight
+
+      # Checks the SDK against https://develop.sentry.dev/sdk/foundations/client/integrations/spotlight/
+      - uses: getsentry/github-workflows/spotlight@6aa950d75b870c576055e501f8aa084b26eb086c # https://github.com/getsentry/github-workflows/pull/194
+        with:
+          working-directory: sentry-ruby/spec/spotlight
+          command: bundle exec ruby app.rb
+          known-gaps: known-gaps.json
+
   codecov:
     name: CodeCov
     runs-on: ubuntu-latest
