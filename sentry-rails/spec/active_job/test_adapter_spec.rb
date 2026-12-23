@@ -31,4 +31,26 @@ RSpec.describe "Sentry + ActiveJob on the test adapter", type: :job, isolate: :g
       expect(consumer_data).not_to have_key("messaging.message.body.size")
     end
   end
+
+  context "when the job has a priority set" do
+    let(:configure_sentry) { proc { |config| config.traces_sample_rate = 1.0 } }
+
+    it "records the size of the serialized job as messaging.message.body.size" do
+      delivered_job_data = []
+      recording_job = job_fixture do
+        define_method(:deserialize) do |job_data|
+          delivered_job_data << job_data
+          super(job_data)
+        end
+
+        def perform; end
+      end
+
+      recording_job.set(priority: 17).perform_later
+      drain
+
+      data = consumer_transaction.contexts.dig(:trace, :data)
+      expect(data["messaging.message.body.size"]).to eq(expected_message_body_size(delivered_job_data.last))
+    end
+  end
 end

@@ -150,7 +150,8 @@ RSpec.shared_context "active_job backend harness" do |adapter:|
   end
 
   def expected_message_body_size(delivered_job_data)
-    JSON.generate(delivered_job_data).bytesize
+    serialized = delivered_job_data.is_a?(Hash) ? delivered_job_data.select { |key, _| key.is_a?(String) } : delivered_job_data
+    JSON.generate(serialized).bytesize
   end
 
   def job_fixture(name = nil, &block)
