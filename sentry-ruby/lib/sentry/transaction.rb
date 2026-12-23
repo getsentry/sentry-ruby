@@ -223,6 +223,13 @@ module Sentry
         reason = is_backpressure ? :backpressure : :sample_rate
         hub.current_client.transport.record_lost_event(reason, "transaction")
         hub.current_client.transport.record_lost_event(reason, "span")
+
+        if hub.current_client.spotlight_transport && !ignore_status_code?
+          event = hub.current_client.event_from_transaction(self)
+          hub.current_client.capture_event(event, hub.current_scope.dup, {}, false)
+        end
+
+        nil
       end
     end
 

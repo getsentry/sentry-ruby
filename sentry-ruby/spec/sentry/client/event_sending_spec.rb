@@ -69,6 +69,68 @@ RSpec.describe Sentry::Client do
       end
     end
 
+    context "with spotlight and a sample rate of 0" do
+      let(:spotlight_events) { [] }
+
+      before do
+        configuration.spotlight = true
+        configuration.sample_rate = 0.0
+        configuration.background_worker_threads = 0
+        allow(client.spotlight_transport).to receive(:send_event) { |event| spotlight_events << event }
+      end
+
+      let(:unsampled_transaction) do
+        configuration.traces_sample_rate = 0.0
+        hub.start_transaction(name: "test transaction").tap do |transaction|
+          transaction.with_child_span(description: "child") { }
+        end
+      end
+
+      it "sends the event to Spotlight only" do
+        expect(client.capture_event(event, scope)).to be_nil
+
+        expect(spotlight_events).to eq([event])
+        expect(client.transport.events).to be_empty
+        expect(client.transport.discarded_events).to eq({ [:sample_rate, "error"] => 1 })
+      end
+
+      it "sends the transaction with its spans to Spotlight only" do
+        allow(Sentry).to receive(:get_current_hub).and_return(hub)
+        unsampled_transaction.finish
+
+        expect(spotlight_events.map { |event| event.spans.map { |span| span[:description] } }).to eq([["child"]])
+        expect(client.transport.events).to be_empty
+        expect(client.transport.discarded_events).to eq({
+          [:sample_rate, "transaction"] => 1, [:sample_rate, "span"] => 1
+        })
+      end
+
+      it "doesn't send a transaction with an ignored status code" do
+        allow(Sentry).to receive(:get_current_hub).and_return(hub)
+        unsampled_transaction.set_http_status(404)
+        unsampled_transaction.finish
+
+        expect(spotlight_events).to be_empty
+      end
+
+      it "doesn't send or count what before_send drops" do
+        configuration.before_send = ->(_event, _hint) { }
+        client.capture_event(event, scope)
+
+        expect(spotlight_events).to be_empty
+        expect(client.transport.discarded_events).to eq({ [:sample_rate, "error"] => 1 })
+      end
+
+      it "sends a new event from before_send to Spotlight only" do
+        replacement = client.event_from_message("replacement")
+        configuration.before_send = ->(_event, _hint) { replacement }
+        client.capture_event(event, scope)
+
+        expect(spotlight_events).to eq([replacement])
+        expect(client.transport.events).to be_empty
+      end
+    end
+
     context "with background_worker enabled (default)" do
       before do
         Sentry.background_worker = Sentry::BackgroundWorker.new(configuration)

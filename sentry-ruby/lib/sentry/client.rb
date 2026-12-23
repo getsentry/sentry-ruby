@@ -58,14 +58,19 @@ module Sentry
     # @param event [Event] the event to be sent.
     # @param scope [Scope] the scope with contextual data that'll be applied to the event before it's sent.
     # @param hint [Hash] the hint data that'll be passed to `before_send` callback and the scope's event processors.
+    # @param sampled [Boolean] false sends the event to Spotlight only. It must already be counted as lost.
     # @return [Event, nil]
-    def capture_event(event, scope, hint = {})
+    def capture_event(event, scope, hint = {}, sampled = true)
       return unless configuration.sending_allowed?
 
       if event.is_a?(ErrorEvent) && !configuration.sample_allowed?
         transport.record_lost_event(:sample_rate, "error")
-        return
+        sampled = false
       end
+
+      return unless sampled || spotlight_transport
+
+      losses = transport if sampled
 
       data_category = Envelope::Item.data_category(event.type)
 
@@ -76,24 +81,24 @@ module Sentry
 
       if event.nil?
         log_debug("Discarded event because one of the event processors returned nil")
-        transport.record_lost_event(:event_processor, data_category)
-        transport.record_lost_event(:event_processor, "span", num: spans_before + 1) if is_transaction
+        losses&.record_lost_event(:event_processor, data_category)
+        losses&.record_lost_event(:event_processor, "span", num: spans_before + 1) if is_transaction
         return
       elsif is_transaction
         spans_delta = spans_before - event.spans.size
-        transport.record_lost_event(:event_processor, "span", num: spans_delta) if spans_delta > 0
+        losses&.record_lost_event(:event_processor, "span", num: spans_delta) if spans_delta > 0
       end
 
       if configuration.background_worker_threads != 0 && hint.fetch(:background, true)
-        unless dispatch_background_event(event, hint)
-          transport.record_lost_event(:queue_overflow, data_category)
-          transport.record_lost_event(:queue_overflow, "span", num: spans_before + 1) if is_transaction
+        unless dispatch_background_event(event, hint, sampled)
+          losses&.record_lost_event(:queue_overflow, data_category)
+          losses&.record_lost_event(:queue_overflow, "span", num: spans_before + 1) if is_transaction
         end
       else
-        event = send_event(event, hint)
+        event = send_event(event, hint, sampled)
       end
 
-      event
+      event if sampled
     rescue => e
       log_error("Event capturing failed", e, debug: configuration.debug)
       nil
@@ -233,7 +238,8 @@ module Sentry
     end
 
     # @!macro send_event
-    def send_event(event, hint = nil)
+    def send_event(event, hint = nil, sampled = true)
+      losses = transport if sampled
       data_category = Envelope::Item.data_category(event.type)
       spans_before = event.is_a?(TransactionEvent) ? event.spans.size : 0
 
@@ -249,7 +255,7 @@ module Sentry
           log_debug(<<~MSG)
             Discarded event because before_send didn't return a Sentry::ErrorEvent object but an instance of #{event.class}
           MSG
-          transport.record_lost_event(:before_send, data_category)
+          losses&.record_lost_event(:before_send, data_category)
           return
         end
       end
@@ -266,14 +272,14 @@ module Sentry
           log_debug(<<~MSG)
             Discarded event because before_send_transaction didn't return a Sentry::TransactionEvent object but an instance of #{event.class}
           MSG
-          transport.record_lost_event(:before_send, "transaction")
-          transport.record_lost_event(:before_send, "span", num: spans_before + 1)
+          losses&.record_lost_event(:before_send, "transaction")
+          losses&.record_lost_event(:before_send, "span", num: spans_before + 1)
           return
         end
 
         spans_after = event.is_a?(TransactionEvent) ? event.spans.size : 0
         spans_delta = spans_before - spans_after
-        transport.record_lost_event(:before_send, "span", num: spans_delta) if spans_delta > 0
+        losses&.record_lost_event(:before_send, "span", num: spans_delta) if spans_delta > 0
       end
 
       if event.is_a?(CheckInEvent) && configuration.before_send_check_in
@@ -288,13 +294,13 @@ module Sentry
           log_debug(<<~MSG)
             Discarded event because before_send_check_in didn't return a Sentry::CheckInEvent object but an instance of #{event.class}
           MSG
-          transport.record_lost_event(:before_send, data_category)
+          losses&.record_lost_event(:before_send, data_category)
           return
         end
       end
 
       begin
-        transport.send_event(event) if configuration.sending_to_dsn_allowed?
+        transport.send_event(event) if sampled && configuration.sending_to_dsn_allowed?
       ensure
         spotlight_transport.send_event(event) if spotlight_transport
       end
@@ -302,8 +308,8 @@ module Sentry
       event
     rescue => e
       log_error("Event sending failed", e, debug: configuration.debug)
-      transport.record_lost_event(:network_error, data_category)
-      transport.record_lost_event(:network_error, "span", num: spans_before + 1) if event.is_a?(TransactionEvent)
+      losses&.record_lost_event(:network_error, data_category)
+      losses&.record_lost_event(:network_error, "span", num: spans_before + 1) if event.is_a?(TransactionEvent)
       raise
     end
 
@@ -336,9 +342,9 @@ module Sentry
 
     private
 
-    def dispatch_background_event(event, hint)
+    def dispatch_background_event(event, hint, sampled)
       Sentry.background_worker.perform do
-        send_event(event, hint)
+        send_event(event, hint, sampled)
       end
     end
   end

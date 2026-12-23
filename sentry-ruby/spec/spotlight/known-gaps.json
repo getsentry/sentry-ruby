@@ -1,4 +1,3 @@
 {
-  "env-url": "https://github.com/getsentry/sentry-ruby/pull/3292",
-  "sampling": "Unsampled errors and transactions aren't sent"
+  "env-url": "https://github.com/getsentry/sentry-ruby/pull/3292"
 }
