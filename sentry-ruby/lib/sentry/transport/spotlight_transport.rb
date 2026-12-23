@@ -20,8 +20,10 @@ module Sentry
       log_debug("[Spotlight] initialized for url #{@sidecar_url}")
     end
 
+    # The URL's path can name a session of the Spotlight server, so it's kept.
     def endpoint
-      "/stream"
+      path = URI(@sidecar_url).path
+      ["", "/"].include?(path) ? "/stream" : path
     end
 
     # Never raises, because a failure here must not affect what the DSN gets.
