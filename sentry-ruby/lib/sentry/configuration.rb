@@ -806,6 +806,12 @@ module Sentry
       valid_sampler && sending_allowed?
     end
 
+    # Whether to record transactions, which Spotlight gets even if tracing is disabled.
+    # @api private
+    def transactions_recorded?
+      tracing_enabled? || !!spotlight
+    end
+
     def profiling_enabled?
       valid_sampler = !!(valid_sample_rate?(@profiles_sample_rate))
 

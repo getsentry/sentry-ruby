@@ -131,6 +131,63 @@ RSpec.describe Sentry::Client do
       end
     end
 
+    context "with spotlight and no traces sample rate" do
+      let(:spotlight_events) { [] }
+
+      before do
+        configuration.background_worker_threads = 0
+        configuration.spotlight = true
+        allow(Sentry).to receive(:get_current_hub).and_return(hub)
+        allow(client.spotlight_transport).to receive(:send_event) { |event| spotlight_events << event }
+      end
+
+      def trace_headers
+        sentry_trace, baggage = hub.get_trace_propagation_headers.values_at("sentry-trace", "baggage")
+        sampling_values = Sentry::Baggage.from_incoming_header(baggage).items.slice("sampled", "sample_rate")
+        [sentry_trace, sampling_values]
+      end
+
+      it "sends the transaction to Spotlight only and doesn't count it as lost" do
+        transaction = hub.start_transaction(name: "test transaction")
+        transaction.with_child_span(description: "child") { }
+        transaction.finish
+
+        expect(spotlight_events.map { |event| event.spans.map { |span| span[:description] } }).to eq([["child"]])
+        expect(client.transport.events).to be_empty
+        expect(client.transport.discarded_events).to be_empty
+      end
+
+      it "adds no sampling decision to trace headers" do
+        transaction = hub.start_transaction(name: "test transaction")
+        hub.current_scope.set_span(transaction)
+
+        expect(trace_headers).to eq(["#{transaction.trace_id}-#{transaction.span_id}", {}])
+      end
+
+      it "ignores a decision that is made for the transaction" do
+        expect(hub.start_transaction(name: "test transaction", sampled: true).sampled).to be_nil
+      end
+
+      it "passes on the incoming decision in baggage, and no flag" do
+        transaction = hub.continue_trace({
+          "sentry-trace" => "771a43a4192642f0b136d5159a501700-7c51afd529da4a2a-1",
+          "baggage" => "sentry-trace_id=771a43a4192642f0b136d5159a501700,sentry-sample_rate=0.5,sentry-sampled=true"
+        })
+        transaction = hub.start_transaction(transaction: transaction)
+        hub.current_scope.set_span(transaction)
+
+        expect(trace_headers).to eq([
+          "771a43a4192642f0b136d5159a501700-#{transaction.span_id}", { "sample_rate" => "0.5", "sampled" => "true" }
+        ])
+      end
+
+      it "starts no transaction without Spotlight" do
+        configuration.spotlight = false
+
+        expect(hub.start_transaction(name: "test transaction")).to be_nil
+      end
+    end
+
     context "with background_worker enabled (default)" do
       before do
         Sentry.background_worker = Sentry::BackgroundWorker.new(configuration)

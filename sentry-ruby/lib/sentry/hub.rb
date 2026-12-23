@@ -120,7 +120,7 @@ module Sentry
     end
 
     def start_transaction(transaction: nil, custom_sampling_context: {}, instrumenter: :sentry, **options)
-      return unless configuration.tracing_enabled?
+      return unless configuration.transactions_recorded?
       return unless instrumenter == configuration.instrumenter
 
       transaction ||= Transaction.new(**options)
@@ -383,7 +383,7 @@ module Sentry
     def continue_trace(env, **options)
       configure_scope { |s| s.generate_propagation_context(env) }
 
-      return nil unless configuration.tracing_enabled?
+      return nil unless configuration.transactions_recorded?
 
       propagation_context = current_scope.propagation_context
       return nil unless propagation_context.incoming_trace
