@@ -132,7 +132,8 @@ module Sentry
       configuration = Sentry.configuration
 
       unless configuration && configuration.tracing_enabled?
-        @sampled = false
+        # Only Spotlight gets this transaction, so there's no decision to tell other services about
+        @sampled = configuration&.transactions_recorded? ? nil : false
         return
       end
 
@@ -219,10 +220,22 @@ module Sentry
         event = hub.current_client.event_from_transaction(self)
         hub.capture_event(event)
       else
-        is_backpressure = Sentry.backpressure_monitor&.downsample_factor&.positive?
-        reason = is_backpressure ? :backpressure : :sample_rate
-        hub.current_client.transport.record_lost_event(reason, "transaction")
-        hub.current_client.transport.record_lost_event(reason, "span")
+        spotlight_transport = hub.current_client.spotlight_transport
+
+        # Without tracing, only Spotlight is meant to get transactions, so none is lost
+        if hub.configuration.tracing_enabled? || !spotlight_transport
+          is_backpressure = Sentry.backpressure_monitor&.downsample_factor&.positive?
+          reason = is_backpressure ? :backpressure : :sample_rate
+          hub.current_client.transport.record_lost_event(reason, "transaction")
+          hub.current_client.transport.record_lost_event(reason, "span")
+        end
+
+        if spotlight_transport && !ignore_status_code?
+          event = hub.current_client.event_from_transaction(self)
+          hub.current_client.capture_event(event, hub.current_scope.dup, {}, false)
+        end
+
+        nil
       end
     end
 

@@ -163,10 +163,10 @@ module Sentry
     # Generates a trace string that can be used to connect other transactions.
     # @return [String]
     def to_sentry_trace
-      sampled_flag = ""
-      sampled_flag = @sampled ? 1 : 0 unless @sampled.nil?
+      trace = "#{@trace_id}-#{@span_id}"
+      return trace if @sampled.nil?
 
-      "#{@trace_id}-#{@span_id}-#{sampled_flag}"
+      "#{trace}-#{@sampled ? 1 : 0}"
     end
 
     # Generates a W3C Baggage header string for distributed tracing

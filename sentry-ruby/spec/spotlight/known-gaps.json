@@ -1,4 +1,0 @@
-{
-  "sampling": "Unsampled errors and transactions aren't sent",
-  "no-sample-rate": "Transactions aren't started without a traces sample rate"
-}

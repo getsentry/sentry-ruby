@@ -70,7 +70,6 @@ jobs:
         with:
           working-directory: sentry-ruby/spec/spotlight
           command: bundle exec ruby app.rb
-          known-gaps: known-gaps.json
 
   codecov:
     name: CodeCov
