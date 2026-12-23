@@ -36,6 +36,20 @@ RSpec.describe Sentry::SpotlightTransport do
     it 'returs correct endpoint' do
       expect(subject.endpoint).to eq('/stream')
     end
+
+    it 'keeps the path of a custom URL' do
+      configuration.spotlight = 'http://localhost:8969/stream/session-id'
+
+      expect(subject.endpoint).to eq('/stream/session-id')
+    end
+
+    it 'falls back to /stream when a custom URL has no path' do
+      ['http://localhost:8969', 'http://localhost:8969/'].each do |url|
+        configuration.spotlight = url
+
+        expect(described_class.new(configuration).endpoint).to eq('/stream')
+      end
+    end
   end
 
   describe '#conn' do
@@ -74,6 +88,15 @@ RSpec.describe Sentry::SpotlightTransport do
   end
 
   describe '#send_data' do
+    it 'posts to the path of a custom URL' do
+      configuration.spotlight = 'http://localhost:8969/stream/session-id'
+      request = stub_request(:post, 'http://localhost:8969/stream/session-id').to_return(status: 200)
+
+      subject.send_data(data)
+
+      expect(request).to have_been_requested
+    end
+
     it 'fails a maximum of three times and logs disable once' do
       string_io = StringIO.new
       configuration.sdk_logger = Logger.new(string_io)
