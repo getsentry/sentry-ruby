@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 # Test app for the Spotlight job in .github/workflows/tests.yml
+require "net/http"
 require "sentry-ruby"
 
-rate = Float(ENV.fetch("TEST_SAMPLE_RATE"))
 Sentry.init do |config|
-  config.sample_rate = rate
-  config.traces_sample_rate = rate
+  if (rate = ENV["TEST_SAMPLE_RATE"])
+    config.sample_rate = config.traces_sample_rate = Float(rate)
+  end
   if (value = ENV["TEST_SPOTLIGHT"])
     config.spotlight = { "true" => true, "false" => false }.fetch(value, value)
   end
@@ -15,7 +16,7 @@ end
 Integer(ENV.fetch("TEST_ROUNDS")).times do |round|
   sleep 1 if round.positive?
   transaction = Sentry.start_transaction(name: "test-span", op: "test")
-  Sentry.get_current_scope.set_span(transaction)
+  Sentry.get_current_scope.set_span(transaction) if transaction
   begin
     raise "test-error #{round}"
   rescue => error
@@ -23,6 +24,7 @@ Integer(ENV.fetch("TEST_ROUNDS")).times do |round|
   end
   Sentry.logger.info("test-log")
   Sentry.metrics.count("test-metric", value: 1)
-  transaction.finish
+  Net::HTTP.get(URI(ENV.fetch("TEST_REQUEST_URL")))
+  transaction&.finish
 end
 Sentry.close

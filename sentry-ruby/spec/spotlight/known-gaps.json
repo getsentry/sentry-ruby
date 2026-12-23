@@ -1,4 +1,5 @@
 {
   "env-url": "https://github.com/getsentry/sentry-ruby/pull/3292",
-  "sampling": "Unsampled errors and transactions aren't sent"
+  "sampling": "Unsampled errors and transactions aren't sent",
+  "no-sample-rate": "Transactions aren't started without a traces sample rate"
 }
