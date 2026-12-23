@@ -66,7 +66,7 @@ jobs:
         working-directory: sentry-ruby/spec/spotlight
 
       # Checks the SDK against https://develop.sentry.dev/sdk/foundations/client/integrations/spotlight/
-      - uses: getsentry/github-workflows/spotlight@6aa950d75b870c576055e501f8aa084b26eb086c # https://github.com/getsentry/github-workflows/pull/194
+      - uses: getsentry/github-workflows/spotlight@e1588c31a2b6c6ae90bf33b14ffacb392aca5879 # https://github.com/getsentry/github-workflows/pull/194
         with:
           working-directory: sentry-ruby/spec/spotlight
           command: bundle exec ruby app.rb
