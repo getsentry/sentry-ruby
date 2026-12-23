@@ -461,6 +461,20 @@ RSpec.describe Sentry::Net::HTTP do
       expect(transaction.span_recorder.spans.count).to eq(1)
     end
 
+    it "doesn't record span or add headers for requests to Spotlight" do
+      stub_normal_response do |request, _|
+        expect(request.key?("sentry-trace")).to eq(false)
+      end
+      Sentry.configuration.spotlight = true
+
+      transaction = Sentry.start_transaction
+      Sentry.get_current_scope.set_span(transaction)
+
+      Sentry::SpotlightTransport.new(Sentry.configuration).send_data("{}")
+
+      expect(transaction.span_recorder.spans.count).to eq(1)
+    end
+
     context "when there're multiple requests" do
       let(:transaction) { Sentry.start_transaction }
 
