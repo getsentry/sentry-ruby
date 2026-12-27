@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe Sentry::Rails, type: :request do
+RSpec.describe Sentry::Rails, type: :request, isolate: true do
   let(:transport) do
     Sentry.get_current_client.transport
   end
@@ -18,6 +18,13 @@ RSpec.describe Sentry::Rails, type: :request do
 
     it "has version set" do
       expect(described_class::VERSION).to be_a(String)
+    end
+
+    it "keeps a single ActiveJob reloader hook when the test app is booted again" do
+      Rails.application.cleanup!
+      make_basic_app
+
+      expect(ActiveJob::Callbacks.singleton_class._execute_callbacks.count).to eq(1)
     end
 
     it "inserts middleware to a correct position" do
@@ -331,13 +338,28 @@ RSpec.describe Sentry::Rails, type: :request do
       end
 
       it "registers Sentry::Rails::ErrorSubscriber to Rails" do
-        Rails.error.report(Exception.new, handled: false)
+        Rails.error.report(Exception.new, handled: true)
 
         expect(transport.events.count).to eq(1)
 
-        ActiveSupport.error_reporter.report(Exception.new, handled: false)
+        ActiveSupport.error_reporter.report(Exception.new, handled: true)
 
         expect(transport.events.count).to eq(2)
+      end
+
+      it "doesn't report unhandled exceptions, which CaptureExceptions already captures" do
+        Rails.error.report(Exception.new, handled: false)
+
+        expect(transport.events.count).to eq(0)
+      end
+
+      it "reports a view error only once" do
+        get "/view_exception"
+
+        expect(transport.events.count).to eq(1)
+
+        event = transport.events.first
+        expect(event.exception.values.last.type).to eq("ActionView::Template::Error")
       end
 
       it "sets correct contextual data to the reported event" do

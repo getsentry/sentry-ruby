@@ -8,8 +8,10 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Set up mise
-        uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4.2.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
+          version: 2026.12.8
+          sha256: c2857f0ac537563ddd883127d8f7f8278d9cce7bf3705559eb4bf19ff7116b1d
           install: true
           cache: false # don't cache this single ruby one since it will evict the CI with all rubies
       - name: Run rubocop

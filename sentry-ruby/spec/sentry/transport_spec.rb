@@ -571,6 +571,13 @@ RSpec.describe Sentry::Transport do
           expect(io.string).not_to match(/Sending envelope with items \[event\]/)
         end
 
+        it "records every dropped event as lost" do
+          subject.send_envelope(envelope)
+          subject.send_envelope(subject.envelope_from_event(event))
+
+          expect(subject.discarded_events[[:send_error, "error"]]).to eq(2)
+        end
+
         context "with other types of items" do
           before do
             5.times { subject.record_lost_event(:ratelimit_backoff, 'error') }
@@ -727,6 +734,26 @@ RSpec.describe Sentry::Transport do
       expect(subject).to receive(:send_data)
       subject.flush
       expect(io.string).to match(/Sending envelope with items \[client_report\]/)
+    end
+
+    context "when sending the client report fails" do
+      before do
+        subject.record_lost_event(:network_error, 'error')
+      end
+
+      it "does not raise when Sentry responds with an error" do
+        allow(subject).to receive(:send_data).and_raise(Sentry::ExternalError, "the server responded with status 503")
+
+        expect { subject.flush }.not_to raise_error
+        expect(io.string).to match(/Failed to send client report on flush: the server responded with status 503/)
+      end
+
+      it "does not raise when Sentry cannot be reached" do
+        stub_request(:post, "http://sentry.localdomain/sentry/api/42/envelope/").to_raise(SocketError)
+
+        expect { subject.flush }.not_to raise_error
+        expect(io.string).to match(/Failed to send client report on flush/)
+      end
     end
   end
 end

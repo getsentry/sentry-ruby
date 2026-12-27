@@ -21,6 +21,10 @@ module Sentry
     # @return [void]
     def setup_sentry_test(&block)
       raise "please make sure the SDK is initialized for testing" unless Sentry.initialized?
+
+      # Keep application processors while isolating changes made by each test.
+      @sentry_test_global_event_processors = Sentry::Scope.global_event_processors.dup
+
       dummy_config = Sentry.configuration.dup
       # configure dummy DSN, so the events will not be sent to the actual service
       dummy_config.dsn = DUMMY_DSN
@@ -44,6 +48,13 @@ module Sentry
       # stale transport.
       main_hub = Sentry.get_main_hub
 
+      # Save the original client bound to the main hub's base layer so
+      # `teardown_sentry_test` can restore it once the test finishes.
+      if main_hub.instance_variable_get(:@stack).size == 1
+        @sentry_test_original_hub = main_hub
+        @sentry_test_original_client = main_hub.current_client
+      end
+
       # the base layer's client should already use the dummy config so nothing will be sent by accident
       base_client = Sentry::Client.new(dummy_config)
       main_hub.bind_client(base_client)
@@ -58,7 +69,8 @@ module Sentry
       Sentry.set_current_hub_internal(main_hub)
     end
 
-    # Clears all stored events and envelopes.
+    # Clears all stored events and envelopes, restores the main hub's original
+    # client, and restores global event processors.
     # It should be called **after** every test case.
     # @return [void]
     def teardown_sentry_test
@@ -76,7 +88,12 @@ module Sentry
       if main_hub.instance_variable_get(:@stack).size > 1
         main_hub.pop_scope
       end
-      Sentry::Scope.global_event_processors.clear
+      if main_hub.instance_variable_get(:@stack).size == 1 && main_hub.equal?(@sentry_test_original_hub) && @sentry_test_original_client
+        main_hub.bind_client(@sentry_test_original_client)
+        @sentry_test_original_hub = nil
+        @sentry_test_original_client = nil
+      end
+      Sentry::Scope.global_event_processors.replace(@sentry_test_global_event_processors || [])
     end
 
     def clear_sentry_events

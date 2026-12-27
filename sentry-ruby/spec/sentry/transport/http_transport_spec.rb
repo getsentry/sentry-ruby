@@ -156,10 +156,7 @@ RSpec.describe Sentry::HTTPTransport do
 
       sentry_stub_request(fake_response) do |_, http_obj|
         expect(http_obj.read_timeout).to eq(10)
-
-        if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("2.6")
-          expect(http_obj.write_timeout).to eq(10)
-        end
+        expect(http_obj.write_timeout).to eq(10)
       end
 
       subject.send_data(data)
@@ -236,12 +233,12 @@ RSpec.describe Sentry::HTTPTransport do
       subject.send_data(data)
     end
 
-    it "doesn't compress small event" do
+    it "compresses small events" do
       sentry_stub_request(fake_response) do |request|
         expect(request["Content-Type"]).to eq("application/x-sentry-envelope")
-        expect(request["Content-Encoding"]).to eq("")
+        expect(request["Content-Encoding"]).to eq("gzip")
 
-        envelope = request.body
+        envelope = Zlib.gunzip(request.body)
         expect(envelope).to include(event.event_id)
         expect(envelope).to include("foobarbaz")
       end

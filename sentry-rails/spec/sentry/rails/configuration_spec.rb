@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe Sentry::Rails::Configuration do
+RSpec.describe Sentry::Rails::Configuration, isolate: true do
   it "adds #rails option to Sentry::Configuration" do
     config = Sentry::Configuration.new
 
@@ -19,6 +19,21 @@ RSpec.describe Sentry::Rails::Configuration do
     config = Sentry::Configuration.new
 
     expect(config.excluded_exceptions).to include("ActionController::TooManyRequests")
+  end
+
+  it "ignores ActionController::InvalidAuthenticityToken by default before Rails 8.2", skip: Gem::Version.new(Rails.version) >= Gem::Version.new("8.2.0") do
+    config = Sentry::Configuration.new
+
+    expect(config.excluded_exceptions).to include("ActionController::InvalidAuthenticityToken")
+  end
+
+  it "does not list ActionController::InvalidAuthenticityToken on Rails 8.2+" do
+    allow(Rails).to receive(:version).and_return("8.2.0")
+
+    config = Sentry::Configuration.new
+
+    expect(config.excluded_exceptions).not_to include("ActionController::InvalidAuthenticityToken")
+    expect(config.excluded_exceptions).to include("ActionController::InvalidCrossOriginRequest")
   end
 
   describe "#report_rescued_exceptions" do

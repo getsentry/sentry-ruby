@@ -187,5 +187,20 @@ RSpec.describe Sentry::LogEvent do
 
       expect(hash[:attributes]).not_to have_key("sentry.origin")
     end
+
+    {
+      "a literal % next to a named token" => ["Disk 100% full on %{host}", { host: "web-1" }],
+      "a literal % next to %s" => ["%s is 100% done", { parameters: ["import"] }],
+      "a token without its attribute" => ["%{user} logged in from %{ip}", { user: "jane" }]
+    }.each do |description, (body, attributes)|
+      it "keeps the raw body when the template has #{description}" do
+        event = described_class.new(level: :info, body: body, attributes: attributes)
+
+        hash = event.to_h
+
+        expect(hash[:body]).to eq(body)
+        expect(hash[:attributes]["sentry.message.template"]).to eq({ value: body, type: "string" })
+      end
+    end
   end
 end

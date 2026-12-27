@@ -80,6 +80,38 @@ RSpec.describe Sentry::SidekiqScheduler::Scheduler do
     expect(VeryLongOuterModule::VeryVeryVeryVeryLongInnerModule::Job.sentry_monitor_config.schedule.value).to eq('* * * * *')
  end
 
+  describe '#new_job' do
+    let(:worker) do
+      stub_const('SchedulerCronJob', Class.new { include Sidekiq::Worker; def perform; end })
+    end
+
+    def new_job(cron)
+      SidekiqScheduler::Scheduler.instance.new_job('cron_schedule', 'cron', { 'class' => worker.name }, cron, {})
+    end
+
+    {
+      '30 8 * * *' => '30 8 * * *',
+      '0 30 8 * * *' => '30 8 * * *',
+      '0 30 8 * * * Europe/Vienna' => '30 8 * * *'
+    }.each do |cron, crontab|
+      it "uses #{crontab.inspect} for #{cron.inspect}" do
+        new_job(cron)
+        expect(worker.sentry_monitor_config.schedule.value).to eq(crontab)
+      end
+    end
+
+    it 'converts a UTC offset to an IANA timezone' do
+      new_job('30 8 * * * -0500')
+      expect(worker.sentry_monitor_config.schedule.value).to eq('30 8 * * *')
+      expect(worker.sentry_monitor_config.timezone).to eq('Etc/GMT+5')
+    end
+
+    it 'does not add a monitor for a sub-minute schedule' do
+      new_job('*/10 * * * * *')
+      expect(worker.ancestors).not_to include(Sentry::Cron::MonitorCheckIns)
+    end
+  end
+
   describe '#enqueue_job' do
     let(:transport) { Sentry.get_current_client.transport }
     let(:scheduler) { SidekiqScheduler::Scheduler.instance }

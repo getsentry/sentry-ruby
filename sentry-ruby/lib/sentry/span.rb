@@ -50,6 +50,7 @@ module Sentry
       MESSAGING_DESTINATION_NAME = "messaging.destination.name"
       MESSAGING_MESSAGE_RECEIVE_LATENCY = "messaging.message.receive.latency"
       MESSAGING_MESSAGE_RETRY_COUNT = "messaging.message.retry.count"
+      MESSAGING_MESSAGE_BODY_SIZE = "messaging.message.body.size"
 
       # Time in ms the request spent in the server queue before processing began.
       HTTP_QUEUE_TIME_MS = "http.server.request.time_in_queue"
@@ -239,13 +240,16 @@ module Sentry
     def with_child_span(**attributes, &block)
       child_span = start_child(**attributes)
 
-      yield(child_span)
+      begin
+        yield(child_span)
+      rescue
+        child_span.set_http_status(500)
+        raise
+      ensure
+        child_span.finish
+      end
 
-      child_span.finish
-    rescue
-      child_span.set_http_status(500)
-      child_span.finish
-      raise
+      child_span
     end
 
     def deep_dup

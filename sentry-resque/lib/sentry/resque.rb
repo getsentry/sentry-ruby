@@ -21,12 +21,7 @@ module Sentry
         def record(queue, worker, payload, &block)
           Sentry.with_scope do |scope|
             begin
-              contexts = generate_contexts(queue, worker, payload)
-              scope.set_contexts(**contexts)
-              scope.set_tags("resque.queue" => queue)
-
-              name = contexts.dig(:"Active-Job", :job_class) || contexts.dig(:"Resque", :job_class)
-              scope.set_transaction_name(name, source: :task)
+              apply_job_scope(scope, queue, worker, payload)
               transaction = Sentry.start_transaction(
                 name: scope.transaction_name,
                 source: scope.transaction_source,
@@ -40,9 +35,10 @@ module Sentry
 
               finish_transaction(transaction, 200)
             rescue Exception => exception
-              raise_if_retries_remain(payload["class"], exception)
+              unless retries_remain?(payload["class"])
+                ::Sentry::Resque.capture_exception(exception, hint: { background: false })
+              end
 
-              ::Sentry::Resque.capture_exception(exception, hint: { background: false })
               finish_transaction(transaction, 500)
               raise
             end
@@ -75,7 +71,9 @@ module Sentry
             }
           end
 
-          context
+          return context if Sentry.configuration.data_collection.queues
+
+          context.transform_values { |job_context| job_context.reject { |key, _| key == :arguments } }
         end
 
         def finish_transaction(transaction, status)
@@ -87,13 +85,22 @@ module Sentry
 
         private
 
-        def raise_if_retries_remain(klass, exception)
-          return unless Sentry.configuration.resque.report_after_job_retries &&
+        def apply_job_scope(scope, queue, worker, payload)
+          contexts = generate_contexts(queue, worker, payload)
+          scope.set_contexts(**contexts)
+          scope.set_tags("resque.queue" => queue)
+
+          name = contexts.dig(:"Active-Job", :job_class) || contexts.dig(:"Resque", :job_class)
+          scope.set_transaction_name(name, source: :task)
+        end
+
+        def retries_remain?(klass)
+          return false unless Sentry.configuration.resque.report_after_job_retries &&
             defined?(::Resque::Plugins::Retry) == "constant"
           klass = klass.constantize if klass.respond_to?(:constantize) # Needed for Ruby < 2.7 && Rails < 7.0
           klass = Object.const_get(klass) unless klass.is_a?(Class)
 
-          raise exception if klass.is_a?(::Resque::Plugins::Retry) && !klass.retry_limit_reached?
+          klass.is_a?(::Resque::Plugins::Retry) && !klass.retry_limit_reached?
         end
       end
     end

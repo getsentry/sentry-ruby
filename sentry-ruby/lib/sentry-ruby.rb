@@ -12,6 +12,7 @@ require "sentry/utils/encoding_helper"
 require "sentry/utils/logging_helper"
 require "sentry/utils/callback_helper"
 require "sentry/utils/sample_rand"
+require "sentry/utils/latency"
 require "sentry/configuration"
 require "sentry/structured_logger"
 require "sentry/debug_structured_logger"
@@ -31,6 +32,7 @@ require "sentry/cron/fugit_schedule"
 require "sentry/cron/slug"
 require "sentry/vernier/profiler"
 require "sentry/metrics"
+require "sentry/job_extensions/extension"
 
 [
   "sentry/rake",

@@ -20,7 +20,6 @@ module Sentry
       #   end
       class ActiveRecordSubscriber < Sentry::Rails::LogSubscriber
         EXCLUDED_NAMES = ["SCHEMA", "TRANSACTION"].freeze
-        EMPTY_ARRAY = [].freeze
 
         # Handle sql.active_record events
         #

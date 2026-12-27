@@ -38,7 +38,7 @@ module Sentry
         monitor_config =
           case interval_type
           when "cron"
-            Sentry::Sidekiq::Cron::Helpers.monitor_config(schedule)
+            Sentry::Cron::FugitSchedule.from_cron(rufus_job.cron_line)
           when "every", "interval"
             Sentry::Cron::MonitorConfig.from_interval(rufus_job.frequency.to_i / 60, :minute)
           end

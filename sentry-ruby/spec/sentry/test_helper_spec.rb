@@ -168,31 +168,117 @@ RSpec.describe Sentry::TestHelper do
     end
   end
 
+  describe "global event processor isolation" do
+    around do |example|
+      processors = Sentry::Scope.global_event_processors.dup
+      example.run
+    ensure
+      Sentry::Scope.global_event_processors.replace(processors)
+    end
+
+    after { teardown_sentry_test }
+
+    it "preserves application processors across consecutive tests" do
+      processor = proc do |event|
+        event.tags[:application] = "configured"
+        event
+      end
+      Sentry.add_global_event_processor(&processor)
+
+      2.times do
+        setup_sentry_test
+        Sentry.add_global_event_processor do |event|
+          event.tags[:test_only] = true
+          event
+        end
+        Sentry.capture_message("inside test")
+        expect(last_sentry_event.tags).to include(application: "configured", test_only: true)
+
+        teardown_sentry_test
+        expect(Sentry::Scope.global_event_processors).to eq([processor])
+      end
+
+      setup_sentry_test
+      Sentry.capture_message("next test")
+      expect(last_sentry_event.tags).to include(application: "configured")
+      expect(last_sentry_event.tags).not_to have_key(:test_only)
+    end
+
+    it "restores processors removed during a test" do
+      processor = proc { |event| event }
+      Sentry.add_global_event_processor(&processor)
+      processors = Sentry::Scope.global_event_processors
+      setup_sentry_test
+      processors.clear
+
+      teardown_sentry_test
+
+      expect(Sentry::Scope.global_event_processors).to equal(processors)
+      expect(processors).to eq([processor])
+    end
+
+    it "removes processors registered by the setup block" do
+      setup_sentry_test do |_config|
+        Sentry.add_global_event_processor { |event| event }
+      end
+      expect(Sentry::Scope.global_event_processors.size).to eq(1)
+
+      teardown_sentry_test
+
+      expect(Sentry::Scope.global_event_processors).to be_empty
+    end
+  end
+
   describe "#teardown_sentry_test" do
     before do
+      @original_client = Sentry.get_main_hub.current_client
       setup_sentry_test
     end
 
     it "clears stored events" do
+      transport = sentry_transport
       Sentry.capture_message("foobar")
 
       expect(sentry_events.count).to eq(1)
 
       teardown_sentry_test
 
-      expect(sentry_events.count).to eq(0)
+      expect(transport.events.count).to eq(0)
     end
 
     it "clears stored envelopes" do
+      transport = sentry_transport
       event = Sentry.get_current_client.event_from_message("foobar")
-      envelope = sentry_transport.envelope_from_event(event)
-      sentry_transport.send_envelope(envelope)
+      envelope = transport.envelope_from_event(event)
+      transport.send_envelope(envelope)
 
       expect(sentry_envelopes.count).to eq(1)
 
       teardown_sentry_test
 
-      expect(sentry_envelopes.count).to eq(0)
+      expect(transport.envelopes.count).to eq(0)
+    end
+
+    it "restores the original client on the main hub" do
+      teardown_sentry_test
+
+      expect(Sentry.get_main_hub.current_client).to equal(@original_client)
+      expect(Sentry.get_current_client.transport).to be_a(Sentry::HTTPTransport)
+    end
+
+    it "does not leave DUMMY_DSN or tracing enabled when initialized with a nil DSN" do
+      teardown_sentry_test
+
+      Sentry.init do |config|
+        config.dsn = nil
+        config.traces_sample_rate = 1.0
+      end
+
+      setup_sentry_test
+      teardown_sentry_test
+
+      expect(Sentry.get_main_hub.current_client.configuration.dsn).to be_nil
+      expect(Sentry.start_transaction(name: "after")).to be_nil
     end
 
     it "clears the scope" do

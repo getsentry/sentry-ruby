@@ -16,6 +16,10 @@ module Sentry
       @rails = Sentry::Rails::Configuration.new
       @excluded_exceptions = @excluded_exceptions.concat(Sentry::Rails::IGNORE_DEFAULT)
       @excluded_exceptions = @excluded_exceptions.concat(Sentry::Rails::RAILS_8_1_1_IGNORE_DEFAULT) if Gem::Version.new(::Rails.version) >= Gem::Version.new("8.1.1")
+      @excluded_exceptions = @excluded_exceptions.concat(Sentry::Rails::PRE_RAILS_8_2_IGNORE_DEFAULT) if Gem::Version.new(::Rails.version) < Gem::Version.new("8.2.0")
+      if defined?(::GoodJob)
+        @excluded_exceptions.concat(Sentry::Rails::GOOD_JOB_IGNORE_DEFAULT)
+      end
 
       if ::Rails.logger
         if defined?(::ActiveSupport::BroadcastLogger) && ::Rails.logger.is_a?(::ActiveSupport::BroadcastLogger)
@@ -49,7 +53,6 @@ module Sentry
     IGNORE_DEFAULT = [
       "AbstractController::ActionNotFound",
       "ActionController::BadRequest",
-      "ActionController::InvalidAuthenticityToken",
       "ActionController::InvalidCrossOriginRequest",
       "ActionController::MethodNotAllowed",
       "ActionController::NotImplemented",
@@ -67,6 +70,16 @@ module Sentry
     # https://github.com/rails/rails/commit/73ecd0ced634e5177496677a2986ec3731c7e2ee
     RAILS_8_1_1_IGNORE_DEFAULT = [
       "ActionController::TooManyRequests"
+    ].freeze
+
+    # Rails 8.2 deprecated InvalidAuthenticityToken as an alias of the already ignored InvalidCrossOriginRequest
+    PRE_RAILS_8_2_IGNORE_DEFAULT = [
+      "ActionController::InvalidAuthenticityToken"
+    ].freeze
+
+    GOOD_JOB_IGNORE_DEFAULT = [
+      "GoodJob::ActiveJobExtensions::Concurrency::ConcurrencyExceededError",
+      "GoodJob::ActiveJobExtensions::Concurrency::ThrottleExceededError"
     ].freeze
 
     ACTIVE_SUPPORT_LOGGER_SUBSCRIPTION_ITEMS_DEFAULT = {
@@ -183,6 +196,11 @@ module Sentry
       # Defaults to true. Set to false to opt out.
       attr_accessor :active_job_propagate_traces
 
+      # GoodJob cron keys to skip when the :good_job_cron patch is enabled.
+      # Strings and Symbols match the key exactly; Regexps are matched against it.
+      # @return [Array<String, Symbol, Regexp>]
+      attr_accessor :good_job_exclude_cron_jobs
+
       # Solid Queue recurring task keys to skip when the :solid_queue_recurring patch is enabled.
       # Strings match the key exactly; Regexps are matched against it.
       # @return [Array<String, Regexp>]
@@ -210,6 +228,7 @@ module Sentry
         @active_support_logger_subscription_items = Sentry::Rails::ACTIVE_SUPPORT_LOGGER_SUBSCRIPTION_ITEMS_DEFAULT.dup
         @active_job_report_on_retry_error = false
         @active_job_propagate_traces = true
+        @good_job_exclude_cron_jobs = []
         @solid_queue_exclude_recurring_tasks = []
         @structured_logging = StructuredLoggingConfiguration.new
       end

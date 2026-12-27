@@ -263,11 +263,19 @@ RSpec.shared_examples "telemetry event buffer" do |event_factory:, max_items_con
       subject.add_item(event)
     end
 
-    it "logs debug message when dropping events" do
+    it "logs overflow when flushing a full buffer" do
       max_items_before_drop.times { subject.add_item(event) }
-      subject.add_item(event)
+      3.times { subject.add_item(event) }
+      subject.flush
 
-      expect(string_io.string).to include("exceeded max capacity, dropping event")
+      expect(string_io.string.scan("exceeded max capacity").size).to eq(1)
+    end
+
+    it "does not log overflow when flushing a buffer filled exactly to capacity" do
+      max_items_before_drop.times { subject.add_item(event) }
+      subject.flush
+
+      expect(string_io.string).not_to include("exceeded max capacity")
     end
   end
 

@@ -31,8 +31,10 @@ module Sentry
       mutable = true
 
       header.split(",").each do |item|
-        item = item.strip
-        key, val = item.split("=")
+        # Drop optional W3C list-member properties (";prop=x") and only split on the
+        # first "=", as values may contain further unescaped "=" characters.
+        member = item.split(";", 2).first.to_s.strip
+        key, val = member.split("=", 2).map(&:strip)
 
         next unless key && val
         next unless key =~ SENTRY_PREFIX_REGEX
@@ -63,8 +65,17 @@ module Sentry
     # Serialize the Baggage object back to a string.
     # @return [String]
     def serialize
-      items = @items.map { |k, v| "#{SENTRY_PREFIX}#{CGI.escape(k)}=#{CGI.escape(v)}" }
+      items = @items.map { |k, v| "#{SENTRY_PREFIX}#{escape(k)}=#{escape(v)}" }
       items.join(",")
+    end
+
+    private
+
+    # Percent-encodes a value the way other SDKs do (e.g. JS encodeURIComponent).
+    # CGI.escape is form-encoding and turns spaces into "+", which downstream
+    # consumers read as a literal plus sign.
+    def escape(value)
+      CGI.escape(value).gsub("+", "%20")
     end
   end
 end

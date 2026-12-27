@@ -6,14 +6,15 @@ Gem::Specification.new do |spec|
   spec.name          = "sentry-resque"
   spec.version       = Sentry::Resque::VERSION
   spec.authors = ["Sentry Team"]
-  spec.description = spec.summary = "A gem that provides Resque integration for the Sentry error logger"
+  spec.summary = "A gem that provides Resque integration for the Sentry error logger (maintenance mode)"
+  spec.description = "Maintenance-mode Resque integration for the Sentry error logger. ActiveJob users should use the ActiveJob integration in sentry-rails, which sentry-resque enriches with Resque data."
   spec.email = "accounts@sentry.io"
   spec.license = 'MIT'
 
   spec.platform = Gem::Platform::RUBY
   spec.required_ruby_version = '>= 2.7'
   spec.extra_rdoc_files = ["README.md", "LICENSE.txt"]
-  spec.files = `git ls-files | grep -Ev '^(spec|benchmarks|examples|test-matrix\.json|\.rubocop\.yml)'`.split("\n")
+  spec.files = `git ls-files -- lib app README.md LICENSE.txt CHANGELOG.md`.split("\n")
 
   github_root_uri = 'https://github.com/getsentry/sentry-ruby'
   spec.homepage = "#{github_root_uri}/tree/#{spec.version}/#{spec.name}"
@@ -30,6 +31,6 @@ Gem::Specification.new do |spec|
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "sentry-ruby", "~> 7.2.0"
+  spec.add_dependency "sentry-ruby", "~> 7.3.0"
   spec.add_dependency "resque", ">= 1.24"
 end
