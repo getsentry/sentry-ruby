@@ -85,7 +85,7 @@ GEM
     stringio (3.2.3)
     timecop (0.9.12)
     tsort (0.2.0)
-    yabeda (0.16.0)
+    yabeda (0.17.0)
       anyway_config (>= 1.0, < 3)
       concurrent-ruby
       dry-initializer
