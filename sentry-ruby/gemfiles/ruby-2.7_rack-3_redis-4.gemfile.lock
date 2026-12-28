@@ -1,8 +1,8 @@
 GIT
   remote: https://github.com/ruby/debug.git
-  revision: b1e8961d54b69f118e195e895d3be5cd874b6bf4
+  revision: 891277a7504d9d3a9551943dc283e5d5fc95318e
   specs:
-    debug (1.13.2)
+    debug (1.13.3)
       irb (~> 1.17)
       reline (>= 0.3.8)
 
@@ -51,7 +51,7 @@ GEM
     fugit (1.14.0)
       et-orbi (~> 1.4)
       raabro (~> 1.4)
-    graphql (2.6.16)
+    graphql (2.6.17)
       base64
       fiber-storage
       logger
@@ -64,7 +64,7 @@ GEM
       reline (>= 0.4.2)
     logger (1.7.0)
     memory_profiler (0.9.14)
-    nio4r (2.7.5)
+    nio4r (2.8.1)
     pp (0.6.4)
       prettyprint
     prettyprint (0.2.1)
@@ -127,7 +127,7 @@ GEM
       crack (>= 0.3.2)
       hashdiff (>= 0.4.0, < 2.0.0)
     webrick (1.9.2)
-    yard (0.9.47)
+    yard (0.9.49)
 
 PLATFORMS
   aarch64-linux
