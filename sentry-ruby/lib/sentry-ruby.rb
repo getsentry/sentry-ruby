@@ -218,6 +218,14 @@ module Sentry
       get_current_scope.set_user(*args)
     end
 
+    # Sets the conversation ID for future AI spans.
+    # @param conversation_id [String, nil]
+    # @return [void]
+    def set_conversation_id(conversation_id)
+      return unless initialized?
+      get_current_scope.set_conversation_id(conversation_id)
+    end
+
     # @!method set_context
     #   @!macro set_context
     def set_context(*args)
