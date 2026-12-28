@@ -1,8 +1,8 @@
 GIT
   remote: https://github.com/ruby/debug.git
-  revision: b1e8961d54b69f118e195e895d3be5cd874b6bf4
+  revision: 891277a7504d9d3a9551943dc283e5d5fc95318e
   specs:
-    debug (1.13.2)
+    debug (1.13.3)
       irb (~> 1.17)
       reline (>= 0.3.8)
 
@@ -122,7 +122,7 @@ GEM
       delayed_job (>= 3.0, < 5)
     diff-lcs (1.6.2)
     docile (1.4.1)
-    drb (2.3.0)
+    drb (2.3.2)
     erb (4.0.4.1)
       cgi (>= 0.3.3)
     erubi (1.13.1)
@@ -133,7 +133,7 @@ GEM
       raabro (~> 1.4)
     globalid (1.5.0)
       activesupport (>= 6.1)
-    good_job (4.24.2)
+    good_job (4.24.3)
       activejob (>= 6.1.0)
       activerecord (>= 6.1.0)
       concurrent-ruby (>= 1.3.1)
@@ -162,7 +162,7 @@ GEM
     marcel (1.2.1)
     memory_profiler (0.9.14)
     method_source (1.1.0)
-    mini_magick (5.4.1)
+    mini_magick (5.4.2)
       logger
     mini_mime (1.1.5)
     minitest (5.26.1)
@@ -181,7 +181,7 @@ GEM
       timeout
     net-smtp (0.5.2)
       net-protocol
-    nio4r (2.7.5)
+    nio4r (2.8.1)
     nokogiri (1.17.2-aarch64-linux)
       racc (~> 1.4)
     nokogiri (1.17.2-arm-linux)
