@@ -95,7 +95,7 @@ GEM
     stringio (3.2.3)
     timecop (0.9.12)
     tsort (0.2.0)
-    yabeda (0.16.0)
+    yabeda (0.17.0)
       anyway_config (>= 1.0, < 3)
       concurrent-ruby
       dry-initializer
@@ -162,7 +162,7 @@ CHECKSUMS
   stringio (3.2.3) sha256=a1efa290dd9230be713d21ea2108c34683e18b9a3e1a35c0dda62d9cda760be3
   timecop (0.9.12) sha256=f6848df2b1c54a3a4172db519f00c5cccd8e7ca91670f7940217b67f998b6ce7
   tsort (0.2.0) sha256=9650a793f6859a43b6641671278f79cfead60ac714148aabe4e3f0060480089f
-  yabeda (0.16.0) sha256=7f6e51acd7d9a51d850ea8c3844f72a24882f1312b3fc3836052bcd63d384cba
+  yabeda (0.17.0) sha256=3c92c8d69fe78dee5bcc80afc157c7a5ab80a018b0fc3f8cbe0b849b6a456a97
 
 BUNDLED WITH
    2.6.9
