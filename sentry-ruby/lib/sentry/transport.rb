@@ -217,7 +217,8 @@ module Sentry
 
     def reject_rate_limited_items(envelope)
       envelope.items.reject! do |item|
-        if is_rate_limited?(item.data_category)
+        byte_category = item.byte_data_category
+        if is_rate_limited?(item.data_category) || (byte_category && is_rate_limited?(byte_category))
           log_debug("[Transport] Envelope item [#{item.type}] not sent: rate limiting")
 
           record_lost_event(

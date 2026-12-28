@@ -274,6 +274,154 @@ RSpec.describe Sentry do
     end
   end
 
+  describe "log and metric rate limits" do
+    let(:sent_items) { [] }
+    let(:processed_telemetry) { { "log" => [], "trace_metric" => [] } }
+
+    around do |example|
+      Timecop.freeze(Time.utc(2026, 1, 1)) { example.run }
+    end
+
+    before do
+      perform_basic_setup do |config|
+        config.transport.transport_class = Sentry::HTTPTransport
+        config.transport.encoding = "json"
+        config.send_client_reports = true
+        config.auto_session_tracking = false
+        config.before_send_log = ->(log) { record_processed_telemetry("log", log) }
+        config.before_send_metric = ->(metric) { record_processed_telemetry("trace_metric", metric) }
+      end
+    end
+
+    shared_examples "telemetry rate-limit backoff" do |type:, count_category:, byte_category:, unaffected_type:, count_delay:, byte_delay:|
+      it "drops batches during byte-only backoff", :aggregate_failures do
+        receive_rate_limits("60:#{byte_category}:project")
+
+        %w[first second].each do |name|
+          described_class.logger.info("backoff.#{name}")
+          described_class.metrics.count("backoff.#{name}")
+        end
+        described_class.capture_message("Unaffected error")
+        described_class.get_current_client.flush
+
+        expect(sent_items.map(&:first)).to contain_exactly("event", unaffected_type)
+        expect(sent_items.assoc("event")&.last).to include("message" => "Unaffected error")
+        expect_telemetry_batch(unaffected_type, "backoff")
+        sent_items.clear
+        expect_backoff_report(type, count_category, byte_category)
+        sent_items.clear
+
+        Timecop.freeze(Time.now + 61) do
+          capture_batch.call("recovered")
+          described_class.get_current_client.flush
+
+          expect(sent_items.map(&:first)).to eq([type])
+          expect_telemetry_batch(type, "recovered")
+        end
+      end
+
+      it "drops batches until both count and byte limits expire", :aggregate_failures do
+        start = Time.now
+        receive_rate_limits("#{count_delay}:#{count_category}:project, #{byte_delay}:#{byte_category}:project")
+
+        capture_batch.call("overlap")
+        described_class.get_current_client.flush
+
+        expect(sent_items).to be_empty
+        expect_backoff_report(type, count_category, byte_category)
+        sent_items.clear
+
+        Timecop.freeze(start + 31) do
+          capture_batch.call("remaining_limit")
+          described_class.get_current_client.flush
+
+          expect(sent_items).to be_empty
+          expect_backoff_report(type, count_category, byte_category)
+          sent_items.clear
+        end
+
+        Timecop.freeze(start + 61) do
+          capture_batch.call("recovered")
+          described_class.get_current_client.flush
+
+          expect(sent_items.map(&:first)).to eq([type])
+          expect_telemetry_batch(type, "recovered")
+        end
+      end
+    end
+
+    context "for logs" do
+      it_behaves_like "telemetry rate-limit backoff",
+                      type: "log",
+                      count_category: "log_item",
+                      byte_category: "log_byte",
+                      unaffected_type: "trace_metric",
+                      count_delay: 30,
+                      byte_delay: 60 do
+        let(:capture_batch) do
+          ->(label) do
+            described_class.logger.info("#{label}.first")
+            described_class.logger.info("#{label}.second")
+          end
+        end
+      end
+    end
+
+    context "for metrics" do
+      it_behaves_like "telemetry rate-limit backoff",
+                      type: "trace_metric",
+                      count_category: "trace_metric",
+                      byte_category: "trace_metric_byte",
+                      unaffected_type: "log",
+                      count_delay: 60,
+                      byte_delay: 30 do
+        let(:capture_batch) do
+          ->(label) do
+            described_class.metrics.count("#{label}.first")
+            described_class.metrics.count("#{label}.second")
+          end
+        end
+      end
+    end
+
+    def receive_rate_limits(header)
+      sentry_stub_request(build_fake_response("200", headers: { "X-Sentry-Rate-Limits" => header }))
+      described_class.capture_message("Receive rate limits")
+
+      stub_normal_response do |request|
+        request.body.lines.drop(1).each_slice(2) do |item_header, payload|
+          sent_items << [JSON.parse(item_header).fetch("type"), JSON.parse(payload)]
+        end
+      end
+    end
+
+    def expect_telemetry_batch(type, label)
+      payload = sent_items.assoc(type)&.last || {}
+      field = type == "log" ? "body" : "name"
+      expect(payload.fetch("items", []).map { |item| item.fetch(field) })
+        .to contain_exactly("#{label}.first", "#{label}.second")
+    end
+
+    def record_processed_telemetry(type, event)
+      processed_telemetry.fetch(type) << event.to_h
+      event
+    end
+
+    def expect_backoff_report(type, count_category, byte_category)
+      described_class.get_current_client.flush
+
+      expect(sent_items.map(&:first)).to eq(["client_report"])
+      payload = sent_items.assoc("client_report")&.last || {}
+      batch = processed_telemetry.fetch(type)
+      byte_size = JSON.generate(items: batch).bytesize
+      batch.clear
+      expect(payload.fetch("discarded_events", [])).to contain_exactly(
+        { "reason" => "ratelimit_backoff", "category" => count_category, "quantity" => 2 },
+        { "reason" => "ratelimit_backoff", "category" => byte_category, "quantity" => byte_size }
+      )
+    end
+  end
+
   describe ".send_event" do
     let(:event) { Sentry.get_current_client.event_from_message("test message") }
 
