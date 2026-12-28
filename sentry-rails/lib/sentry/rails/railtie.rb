@@ -49,6 +49,12 @@ module Sentry
       end
     end
 
+    # Rails 7.2+ enables YJIT after the after_initialize hooks, which changes RUBY_DESCRIPTION.
+    # This has to be the finisher's last initializer: `after: :enable_yjit` here would run the finisher before the app's initializers.
+    ::Rails::Application::Finisher.initializer "sentry.refresh_runtime_context" do
+      Sentry::Scope.runtime_context[:version] = RUBY_DESCRIPTION
+    end
+
     config.after_initialize do |app|
       next unless Sentry.initialized?
 
