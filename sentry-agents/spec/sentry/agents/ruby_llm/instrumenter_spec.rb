@@ -16,6 +16,10 @@ class SupportAgent < RubyLLM::Agent
   model "gpt-4o"
 end
 
+class ResearchAgent < RubyLLM::Agent
+  model "gpt-4o"
+end
+
 RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
   before do
     RubyLLM.config.instrumenter = nil
@@ -320,7 +324,9 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
 
       event = transaction_event
       root_trace = event.contexts[:trace]
+      expect(event.transaction).to eq("invoke_agent SupportAgent")
       expect(root_trace[:op]).to eq("gen_ai.invoke_agent")
+      expect(root_trace[:data]["gen_ai.operation.name"]).to eq("invoke_agent")
       expect(root_trace[:data]["gen_ai.agent.name"]).to eq("SupportAgent")
       expect(root_trace[:data]["gen_ai.conversation.id"]).to eq("conv_123")
       expect(event.spans.map { |span| span[:op] }).to contain_exactly(
@@ -329,6 +335,35 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
         "gen_ai.execute_tool"
       )
       expect(event.spans.map { |span| span[:data]["gen_ai.agent.name"] }).to all(eq("SupportAgent"))
+    end
+
+    it "parents a nested agent under its tool inside an existing transaction" do
+      parent = Sentry.start_transaction(name: "parent", op: "test")
+      Sentry.get_current_scope.set_span(parent)
+
+      responses = tool_responses(
+        name: "research_agent",
+        arguments: { task: "Find the capital of France" }
+      )
+
+      # ResearchAgent consumes the reply in tool_responses, so SupportAgent needs its own.
+      responses << default_response
+      ask_chat(response: responses, chat: SupportAgent.chat.with_tools(ResearchAgent))
+
+      expect(Sentry.get_current_scope.get_span).to eq(parent)
+      parent.finish
+
+      spans = transaction_event.spans
+      expect(spans.size).to eq(6)
+      expect(spans.first[:data]["gen_ai.operation.name"]).to eq("invoke_agent")
+      expect(span_tree(spans, parent.span_id)).to eq(<<~TREE)
+        invoke_agent SupportAgent
+          chat gpt-4o
+          execute_tool research_agent
+            invoke_agent ResearchAgent
+              chat gpt-4o
+          chat gpt-4o
+      TREE
     end
 
     it "propagates the request's conversation ID to concurrent tool threads" do
@@ -355,22 +390,36 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
   end
 
   describe "workflows" do
-    it "propagates the pipeline name" do
+    it "propagates the pipeline name to chat, tool, and agent spans" do
       result = RubyLLM.workflow("Research") do |workflow|
         workflow.step("Draft") do
           ask_chat(response: tool_responses, chat: new_chat(tools: [WeatherTool])).content
         end
+        workflow.step("Review") { ask_chat(chat: SupportAgent.chat).content }
       end
 
       expect(result).to eq("Paris")
       Sentry.get_current_client.flush
       events = sentry_events.select { |item| item.is_a?(Sentry::TransactionEvent) }
 
-      expect(events).not_to be_empty
+      expect(events.map { |event| event.contexts[:trace][:op] }).to include(
+        "gen_ai.chat",
+        "gen_ai.execute_tool",
+        "gen_ai.invoke_agent"
+      )
+
       events.each do |event|
         expect(event.contexts[:trace][:data]["gen_ai.pipeline.name"]).to eq("Research")
       end
     end
+  end
+
+  def span_tree(spans, parent_id, indent = "")
+    spans.filter_map do |span|
+      next unless span[:parent_span_id] == parent_id
+
+      "#{indent}#{span[:description]}\n" + span_tree(spans, span[:span_id], indent + "  ")
+    end.join
   end
 
   def transaction_event
@@ -379,8 +428,8 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
   end
 
   def ask_chat(response: default_response, chat: new_chat, &block)
-    responses = response.is_a?(Array) ? response : [response]
-    allow_any_instance_of(RubyLLM::Provider).to receive(:complete).and_return(*responses)
+    responses = response.is_a?(Array) ? response.dup : [response]
+    allow_any_instance_of(RubyLLM::Provider).to receive(:complete) { responses.shift }
     chat.ask("What is the capital of France?", &block)
   end
 
@@ -425,14 +474,14 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     message(role: :assistant, content: "Paris", model: "gpt-4o", finish_reason: :stop)
   end
 
-  def tool_responses
+  def tool_responses(name: "weather", arguments: { city: "Paris" })
     [
       message(
         role: :assistant,
         content: nil,
         model: "gpt-4o",
         finish_reason: :tool_call,
-        tool_calls: { "call-1" => { name: "weather", arguments: { city: "Paris" } } }
+        tool_calls: { "call-1" => { name: name, arguments: arguments } }
       ),
       default_response
     ]
