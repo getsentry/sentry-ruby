@@ -67,10 +67,11 @@ module Sentry
     #     end
     #   end
     # @param backtrace [Array<String>]
+    # @param exception [Exception, nil] Source of the first frame's column on Ruby 4.1+.
     # @param frame_callback [Proc]
     # @yieldparam frame [StacktraceInterface::Frame]
     # @return [StacktraceInterface]
-    def build(backtrace:, &frame_callback)
+    def build(backtrace:, exception: nil, &frame_callback)
       parsed_lines = parse_backtrace_lines(backtrace)
 
       # Build frames in reverse order, skipping lines without files
@@ -87,10 +88,27 @@ module Sentry
         frames << frame if frame
       end
 
+      set_exception_column(frames.last, exception)
       StacktraceInterface.new(frames: frames)
     end
 
     private
+
+    def set_exception_column(frame, exception)
+      return unless exception && Thread::Backtrace::Location.method_defined?(:source_range)
+      return unless frame&.context_line
+
+      location = exception.backtrace_locations&.first
+      return unless location && location.lineno == frame.lineno && location.path == frame.abs_path
+
+      range = location.source_range
+      return unless range&.start_line == frame.lineno
+
+      frame.colno = range.start_column + 1
+    rescue StandardError, SyntaxError
+      # Source files may have changed or disappeared since the exception was raised.
+      nil
+    end
 
     def convert_parsed_line_into_frame(line)
       frame = StacktraceInterface::Frame.new(project_root, line, strip_backtrace_load_path, filename_cache: @filename_cache)

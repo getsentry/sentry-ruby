@@ -335,6 +335,55 @@ RSpec.describe Sentry::Client do
       end
     end
 
+    context "with exception source ranges", when: { ruby_version?: [:>=, "4.1"] } do
+      def failure(left = true)
+        left ? nil.left : nil.right
+      rescue NoMethodError => error
+        error
+      end
+
+      it "distinguishes expressions on one line using one-based byte columns" do
+        left = frames_for(failure(true))
+        right = frames_for(failure(false))
+
+        expect(left.last[:lineno]).to eq(right.last[:lineno])
+        expect(left.last[:colno]).to eq(left.last[:context_line].index("nil.left") + 1)
+        expect(right.last[:colno]).to eq(right.last[:context_line].index("nil.right") + 1)
+        expect(left.count { |frame| frame.key?(:colno) }).to eq(1)
+      end
+
+      it "does not apply the start column to a different line in a multiline call" do
+        error = begin
+          nil
+            .left
+        rescue NoMethodError => e
+          e
+        end
+
+        frame = frames_for(error).last
+        expect(frame[:context_line]).to include(".left")
+        expect(frame).not_to have_key(:colno)
+      end
+
+      it "skips source lookup when frame context is disabled" do
+        configuration.data_collection.frame_context_lines = nil
+        error = failure
+        expect(error.backtrace_locations.first).not_to receive(:source_range)
+        expect(frames_for(error).last).not_to have_key(:colno)
+      end
+
+      it "keeps the line without a column when the source is unavailable" do
+        error = failure
+        allow(error.backtrace_locations.first).to receive(:source_range).and_raise(Errno::ENOENT)
+        expect(frames_for(error).last).not_to have_key(:colno)
+      end
+
+      it "omits the column when cleanup rewrites the location" do
+        configuration.backtrace_cleanup_callback = ->(lines) { [lines.first.sub(/:\d+:/, ":1:")] }
+        expect(frames_for(failure).last).not_to have_key(:colno)
+      end
+    end
+
     it "sets threads interface without stacktrace" do
       event = nil
 
