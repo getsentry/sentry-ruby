@@ -49,7 +49,7 @@ gem "sentry-ruby"
 and depends on the integrations you want to have, you might also want to install these:
 
 ```ruby
-gem "sentry-agents"
+gem "sentry-ai"
 gem "sentry-rails"
 gem "sentry-sidekiq"
 gem "sentry-delayed_job"

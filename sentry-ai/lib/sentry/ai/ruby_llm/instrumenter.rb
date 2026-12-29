@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require "json"
-require "sentry/agents/ruby_llm/serializer"
+require "sentry/ai/ruby_llm/serializer"
 
 module Sentry
-  module Agents
+  module AI
     module RubyLLM
       class Instrumenter
         AGENT_EVENT = "agent.ruby_llm"

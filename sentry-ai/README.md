@@ -1,14 +1,14 @@
-# sentry-agents, RubyLLM tracing for Sentry's Ruby client
+# sentry-ai, RubyLLM tracing for Sentry's Ruby client
 
 [![Build Status](https://github.com/getsentry/sentry-ruby/actions/workflows/tests.yml/badge.svg)](https://github.com/getsentry/sentry-ruby/actions/workflows/tests.yml)
 
-`sentry-agents` integrates [RubyLLM](https://github.com/crmne/ruby_llm) with Sentry. Loading the gem instruments the global RubyLLM configuration when Sentry is initialized.
+`sentry-ai` integrates [RubyLLM](https://github.com/crmne/ruby_llm) with Sentry. Loading the gem instruments the global RubyLLM configuration when Sentry is initialized.
 
 For an isolated RubyLLM context, install the adapter explicitly:
 
 ```ruby
 context = RubyLLM.context
-Sentry::Agents::RubyLLM.install(context.config)
+Sentry::AI::RubyLLM.install(context.config)
 ```
 
 ## Requirements
@@ -21,7 +21,7 @@ Sentry::Agents::RubyLLM.install(context.config)
 Add the gem to your bundle:
 
 ```ruby
-gem "sentry-agents"
+gem "sentry-ai"
 ```
 
 ## Agent runs
