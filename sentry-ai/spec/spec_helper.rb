@@ -9,7 +9,7 @@ end
 require "simplecov"
 
 SimpleCov.start do
-  project_name "sentry-agents"
+  project_name "sentry-ai"
   root File.join(__FILE__, "../../../")
   coverage_dir File.join(__FILE__, "../../coverage")
 end
@@ -21,7 +21,7 @@ end
 
 require "sentry-ruby"
 require "sentry/test_helper"
-require "sentry-agents"
+require "sentry-ai"
 
 RSpec.configure do |config|
   config.example_status_persistence_file_path = ".rspec_status"

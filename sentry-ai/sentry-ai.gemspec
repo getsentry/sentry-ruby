@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require_relative "lib/sentry/agents/version"
+require_relative "lib/sentry/ai/version"
 
 Gem::Specification.new do |spec|
-  spec.name          = "sentry-agents"
-  spec.version       = Sentry::Agents::VERSION
+  spec.name          = "sentry-ai"
+  spec.version       = Sentry::AI::VERSION
   spec.authors       = ["Sentry Team"]
   spec.description   = spec.summary = "RubyLLM agent tracing integration for Sentry's Ruby SDK"
   spec.email         = "accounts@sentry.io"

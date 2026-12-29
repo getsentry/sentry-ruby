@@ -3,15 +3,15 @@
 require "ruby_llm"
 require "sentry-ruby"
 require "sentry/integrable"
-require "sentry/agents/version"
+require "sentry/ai/version"
 require "sentry/span/data_conventions"
-require "sentry/agents/ruby_llm/instrumenter"
+require "sentry/ai/ruby_llm/instrumenter"
 
 module Sentry
-  module Agents
+  module AI
     extend Sentry::Integrable
 
-    register_integration name: "agents", version: Sentry::Agents::VERSION
+    register_integration name: "ai", version: Sentry::AI::VERSION
 
     module RubyLLM
       def self.install(ruby_llm_config = ::RubyLLM.config)
@@ -21,4 +21,4 @@ module Sentry
   end
 end
 
-Sentry::Configuration.after(:configured) { Sentry::Agents::RubyLLM.install }
+Sentry::Configuration.after(:configured) { Sentry::AI::RubyLLM.install }

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sentry
-  module Agents
+  module AI
     module RubyLLM
       module Serializer
         module_function

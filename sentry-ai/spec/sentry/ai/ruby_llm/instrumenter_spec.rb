@@ -20,7 +20,7 @@ class ResearchAgent < RubyLLM::Agent
   model "gpt-4o"
 end
 
-RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
+RSpec.describe Sentry::AI::RubyLLM::Instrumenter do
   before do
     RubyLLM.config.instrumenter = nil
     perform_basic_setup do |config|
@@ -48,7 +48,7 @@ RSpec.describe Sentry::Agents::RubyLLM::Instrumenter do
     context = RubyLLM.context
     context.config.instrumenter = nil
 
-    Sentry::Agents::RubyLLM.install(context.config)
+    Sentry::AI::RubyLLM.install(context.config)
 
     expect(context.config.instrumenter).to be_a(described_class)
   end
