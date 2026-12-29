@@ -97,7 +97,6 @@ module Sentry
         def retries_remain?(klass)
           return false unless Sentry.configuration.resque.report_after_job_retries &&
             defined?(::Resque::Plugins::Retry) == "constant"
-          klass = klass.constantize if klass.respond_to?(:constantize) # Needed for Ruby < 2.7 && Rails < 7.0
           klass = Object.const_get(klass) unless klass.is_a?(Class)
 
           klass.is_a?(::Resque::Plugins::Retry) && !klass.retry_limit_reached?
