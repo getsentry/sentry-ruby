@@ -25,7 +25,7 @@ module Sentry
     # Not actually an interface, but I want to use the same style
     class Frame < Interface
       attr_accessor :abs_path, :context_line, :function, :in_app, :filename,
-                  :lineno, :module, :pre_context, :post_context, :vars
+                  :lineno, :colno, :module, :pre_context, :post_context, :vars
 
       def initialize(project_root, line, strip_backtrace_load_path = true, filename_cache: nil)
         @abs_path = line.file

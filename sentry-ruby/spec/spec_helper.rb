@@ -148,6 +148,10 @@ def fixture_path(name)
   fixtures_root.join(name).realpath
 end
 
+def frames_for(error)
+  subject.event_from_exception(error).to_h.dig(:exception, :values, 0, :stacktrace, :frames)
+end
+
 def build_exception_with_cause(cause = "exception a")
   begin
     raise cause

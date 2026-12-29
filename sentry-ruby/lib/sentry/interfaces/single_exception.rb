@@ -42,7 +42,7 @@ module Sentry
     # patch this method if you want to change an exception's stacktrace frames
     # also see `StacktraceBuilder.build`.
     def self.build_with_stacktrace(exception:, stacktrace_builder:, mechanism:, data_collection:)
-      stacktrace = stacktrace_builder.build(backtrace: exception.backtrace)
+      stacktrace = stacktrace_builder.build(backtrace: exception.backtrace, exception: exception)
 
       if locals = exception.instance_variable_get(:@sentry_locals)
         locals.each do |k, v|
