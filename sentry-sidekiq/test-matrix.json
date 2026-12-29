@@ -99,6 +99,18 @@
     "sidekiq_version": "7.0"
   },
   {
+    "ruby_version": "4.1",
+    "sidekiq_version": "5.0"
+  },
+  {
+    "ruby_version": "4.1",
+    "sidekiq_version": "6.5"
+  },
+  {
+    "ruby_version": "4.1",
+    "sidekiq_version": "7.0"
+  },
+  {
     "ruby_version": "jruby-9.4.14.0",
     "sidekiq_version": "5.0"
   },

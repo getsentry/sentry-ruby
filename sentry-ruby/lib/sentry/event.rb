@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "socket"
 require "securerandom"
 require "sentry/interface"
 require "sentry/backtrace"

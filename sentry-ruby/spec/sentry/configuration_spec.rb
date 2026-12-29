@@ -139,6 +139,18 @@ RSpec.describe Sentry::Configuration do
     end
   end
 
+  describe "#server_name" do
+    it "defaults to the local hostname" do
+      allow(Socket).to receive(:gethostname).and_return("app.local")
+      expect(subject.server_name).to eq("app.local")
+    end
+
+    it "allows initialization when the hostname is unavailable" do
+      allow(Socket).to receive(:gethostname).and_raise(SocketError)
+      expect(subject.server_name).to be_nil
+    end
+  end
+
   describe "#background_worker_threads" do
     it "sets to have of the processors count" do
       allow_any_instance_of(Sentry::Configuration).to receive(:processor_count).and_return(8)

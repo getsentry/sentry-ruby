@@ -2,6 +2,7 @@
 
 require "cgi/escape"
 require "concurrent/utility/processor_counter"
+require "socket"
 
 require "sentry/utils/exception_cause_chain"
 require "sentry/utils/custom_inspection"
@@ -907,9 +908,7 @@ module Sentry
       if running_on_heroku?
         ENV["DYNO"]
       else
-        # Try to resolve the hostname to an FQDN, but fall back to whatever
-        # the load name is.
-        Socket.gethostname || Socket.gethostbyname(hostname).first rescue server_name
+        Socket.gethostname rescue server_name
       end
     end
 
