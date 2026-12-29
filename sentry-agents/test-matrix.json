@@ -13,5 +13,8 @@
   },
   {
     "ruby_version": "4.0"
+  },
+  {
+    "ruby_version": "4.1"
   }
 ]

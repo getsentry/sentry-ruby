@@ -27,6 +27,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - flavor: "4.1"
+            base_image: ubuntu:24.04
+            ruby_version: "4.1.0"
           - flavor: "4.0"
             base_image: ubuntu:24.04
             ruby_version: "4.0.3"

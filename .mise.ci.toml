@@ -8,6 +8,7 @@ RUBY_CFLAGS = "{{ '-std=gnu17 -O3' if arch() == 'arm64' else '-O3' }}"
 [tools]
 # postinstall ensures latest bundlers possible on each version
 ruby = [
+  { version = "4.1", postinstall = "gem install bundler" },
   { version = "4.0", postinstall = "gem install bundler" },
   { version = "3.4", postinstall = "gem install bundler" },
   { version = "3.3", postinstall = "gem install bundler" },
