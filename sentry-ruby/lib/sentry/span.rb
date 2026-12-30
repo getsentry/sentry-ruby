@@ -253,7 +253,12 @@ module Sentry
     end
 
     def deep_dup
-      dup
+      copy = dup
+      copy.instance_variable_set(:@data, @data.deep_dup)
+      copy.instance_variable_set(:@tags, @tags.deep_dup)
+      copy.instance_variable_set(:@flags, @flags.deep_dup)
+      copy.span_recorder = Transaction::SpanRecorder.new(@span_recorder.max_length) if @span_recorder
+      copy
     end
 
     # Sets the span's operation.
