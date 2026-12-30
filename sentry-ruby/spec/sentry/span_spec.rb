@@ -90,7 +90,7 @@ RSpec.describe Sentry::Span do
       it "doesn't contain the sampled flag" do
         sentry_trace = subject.to_sentry_trace
 
-        expect(sentry_trace).to eq("#{subject.trace_id}-#{subject.span_id}-")
+        expect(sentry_trace).to eq("#{subject.trace_id}-#{subject.span_id}")
         expect(sentry_trace).to match(Sentry::PropagationContext::SENTRY_TRACE_REGEXP)
       end
     end

@@ -470,6 +470,20 @@ RSpec.describe Sentry::Rails::Tracing, type: :request, isolate: true do
     end
   end
 
+  context "without traces_sample_rate set, but with Spotlight" do
+    it "sends the transaction with its spans to Spotlight only" do
+      make_basic_app { |config| config.spotlight = true }
+      sent = []
+      allow(Sentry.get_current_client.spotlight_transport).to receive(:send_event) { |event| sent << event }
+
+      get "/posts"
+
+      transaction = sent.grep(Sentry::TransactionEvent).first
+      expect(transaction.spans.map { |span| span[:op] }).to include("db.sql.active_record")
+      expect(transport.events.map(&:type)).to eq(["event"])
+    end
+  end
+
   context "with traces_sampler set" do
     before do
       expect(described_class).to receive(:subscribe_tracing_events).and_call_original
