@@ -157,10 +157,10 @@ module Sentry
           categories = categories.split(";")
 
           if categories.empty?
-            result[nil] = retry_after
+            result[nil] = [result[nil], retry_after].compact.max
           else
             categories.each do |category|
-              result[category] = retry_after
+              result[category] = [result[category], retry_after].compact.max
             end
           end
         rescue StandardError

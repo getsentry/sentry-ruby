@@ -136,6 +136,10 @@ RSpec.describe "rate limiting" do
               "transaction" => now + 4711,
               "foobar" => now + 4711, "security" => now + 4711
             }
+          },
+          {
+            header: "3600:error:organization, 0:error:project",
+            expected_limits: { "error" => now + 3600 }
           }
         ].each do |pair|
           context "with header value: '#{pair[:header]}'" do
