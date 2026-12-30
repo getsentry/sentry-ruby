@@ -88,6 +88,11 @@ if defined?(ActionCable) && ActionCable.version >= Gem::Version.new('6.0.0')
         connection.process
       end
 
+      it "keeps handle_open and handle_close public for ActionCable 8.2+" do
+        expect(connection).to respond_to(:handle_open)
+        expect(connection).to respond_to(:handle_close)
+      end
+
       describe FailToOpenConnection do
         it "captures errors happen when establishing connection" do
           expect { connection.send(:handle_open) }.to raise_error(RuntimeError, "foo")

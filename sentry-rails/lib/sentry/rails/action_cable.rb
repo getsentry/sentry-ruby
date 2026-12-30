@@ -57,8 +57,6 @@ module Sentry
       end
 
       module Connection
-        private
-
         def handle_open
           ErrorHandler.capture(self, transaction_name: "#{self.class.name}#connect") do
             super
