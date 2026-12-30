@@ -364,6 +364,8 @@ RSpec.describe Sentry::Configuration do
       expect(subject.cron).to be_a(Sentry::Cron::Configuration)
       expect(subject.cron.default_checkin_margin).to eq(nil)
       expect(subject.cron.default_max_runtime).to eq(nil)
+      expect(subject.cron.default_failure_tolerance).to eq(nil)
+      expect(subject.cron.default_recovery_tolerance).to eq(nil)
       expect(subject.cron.default_timezone).to eq(nil)
     end
   end

@@ -35,7 +35,12 @@ module Sentry
 
         def options
           cron_config = Sentry.configuration.cron
-          { checkin_margin: cron_config.default_checkin_margin, max_runtime: cron_config.default_max_runtime }
+          {
+            checkin_margin: cron_config.default_checkin_margin,
+            max_runtime: cron_config.default_max_runtime,
+            failure_tolerance: cron_config.default_failure_tolerance,
+            recovery_tolerance: cron_config.default_recovery_tolerance
+          }
         end
 
         # Rebuilds a 5-field crontab from fugit's expanded fields. Returns nil for

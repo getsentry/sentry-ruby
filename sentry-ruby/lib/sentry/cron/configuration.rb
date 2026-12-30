@@ -15,6 +15,14 @@ module Sentry
       # @return [Integer, nil]
       attr_accessor :default_max_runtime
 
+      # Default consecutive failed check-ins tolerated before a monitor is marked failing.
+      # @return [Integer, nil]
+      attr_accessor :default_failure_tolerance
+
+      # Default consecutive successful check-ins needed before a failing monitor recovers.
+      # @return [Integer, nil]
+      attr_accessor :default_recovery_tolerance
+
       # tz database style timezone string
       # @return [String, nil]
       attr_accessor :default_timezone

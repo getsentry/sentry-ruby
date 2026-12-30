@@ -54,6 +54,8 @@ module Sentry
             cron_config = Sentry.configuration.cron
             monitor_config.checkin_margin ||= cron_config.default_checkin_margin
             monitor_config.max_runtime ||= cron_config.default_max_runtime
+            monitor_config.failure_tolerance ||= cron_config.default_failure_tolerance
+            monitor_config.recovery_tolerance ||= cron_config.default_recovery_tolerance
             monitor_config.timezone ||= cron_config.default_timezone
           end
 

@@ -19,14 +19,24 @@ module Sentry
       # @return [Integer, nil]
       attr_accessor :max_runtime
 
+      # How many consecutive failed check-ins are tolerated before the monitor is marked failing.
+      # @return [Integer, nil]
+      attr_accessor :failure_tolerance
+
+      # How many consecutive successful check-ins are needed before a failing monitor recovers.
+      # @return [Integer, nil]
+      attr_accessor :recovery_tolerance
+
       # tz database style timezone string
       # @return [String, nil]
       attr_accessor :timezone
 
-      def initialize(schedule, checkin_margin: nil, max_runtime: nil, timezone: nil)
+      def initialize(schedule, checkin_margin: nil, max_runtime: nil, failure_tolerance: nil, recovery_tolerance: nil, timezone: nil)
         @schedule = schedule
         @checkin_margin = checkin_margin
         @max_runtime = max_runtime
+        @failure_tolerance = failure_tolerance
+        @recovery_tolerance = recovery_tolerance
         @timezone = timezone
       end
 
@@ -45,6 +55,8 @@ module Sentry
           schedule: schedule.to_h,
           checkin_margin: checkin_margin,
           max_runtime: max_runtime,
+          failure_tolerance: failure_tolerance,
+          recovery_tolerance: recovery_tolerance,
           timezone: timezone
         }.compact
       end
