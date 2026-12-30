@@ -144,6 +144,18 @@ RSpec.describe Sentry::Event do
         expect(event.to_h[:user][:ip_address]).to eq("3.3.3.3")
       end
 
+      context "with config.real_ip callback" do
+        before do
+          Sentry.configuration.real_ip = ->(env) { "203.0.113.9" }
+        end
+
+        it "uses the address supplied by the callback" do
+          Sentry.get_current_scope.apply_to_event(event)
+
+          expect(event.to_h[:user][:ip_address]).to eq("203.0.113.9")
+        end
+      end
+
       context "with config.trusted_proxies = [\"2.2.2.2\"]" do
         before do
           Sentry.configuration.trusted_proxies = ["2.2.2.2"]
