@@ -10,6 +10,10 @@ module Sentry
       @items = []
     end
 
+    def initialize_copy(other)
+      @items = other.items.dup
+    end
+
     def add_item(headers, payload)
       @items << Item.new(headers, payload)
     end

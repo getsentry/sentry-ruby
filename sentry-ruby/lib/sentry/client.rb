@@ -293,8 +293,11 @@ module Sentry
         end
       end
 
-      transport.send_event(event) if configuration.sending_to_dsn_allowed?
-      spotlight_transport.send_event(event) if spotlight_transport
+      begin
+        transport.send_event(event) if configuration.sending_to_dsn_allowed?
+      ensure
+        spotlight_transport.send_event(event) if spotlight_transport
+      end
 
       event
     rescue => e
@@ -308,8 +311,14 @@ module Sentry
     # @param envelope [Envelope] the envelope to be sent.
     # @return [void]
     def send_envelope(envelope)
-      transport.send_envelope(envelope) if configuration.sending_to_dsn_allowed?
-      spotlight_transport.send_envelope(envelope) if spotlight_transport
+      # Each transport removes the items that its own server rate-limits
+      spotlight_envelope = envelope.dup if spotlight_transport
+
+      begin
+        transport.send_envelope(envelope) if configuration.sending_to_dsn_allowed?
+      ensure
+        spotlight_transport.send_envelope(spotlight_envelope) if spotlight_transport
+      end
     rescue => e
       log_error("Envelope sending failed", e, debug: configuration.debug)
 

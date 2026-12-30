@@ -85,6 +85,14 @@ RSpec.describe Sentry::Client do
         expect(subject.spotlight_transport).to receive(:send_event).with(event)
         subject.send_event(event)
       end
+
+      it "calls spotlight transport when sending to the DSN fails" do
+        event = subject.event_from_message('test')
+        allow(subject.transport).to receive(:send_event).and_raise(Sentry::ExternalError)
+
+        expect(subject.spotlight_transport).to receive(:send_event).with(event)
+        expect { subject.send_event(event) }.to raise_error(Sentry::ExternalError)
+      end
     end
   end
 
@@ -122,7 +130,16 @@ RSpec.describe Sentry::Client do
     it 'sends envelope with spotlight transport if enabled' do
       configuration.spotlight = true
 
-      expect(subject.spotlight_transport).to receive(:send_envelope).with(envelope)
+      expect(subject.spotlight_transport).to receive(:send_envelope).with(have_attributes(items: envelope.items))
+      subject.send_envelope(envelope)
+    end
+
+    it 'sends every item to spotlight when the DSN is rate limited' do
+      configuration.spotlight = true
+      configuration.transport.transport_class = Sentry::HTTPTransport
+      allow(subject.transport).to receive(:is_rate_limited?).and_return(true)
+
+      expect(subject.spotlight_transport).to receive(:send_envelope).with(have_attributes(items: have_attributes(size: 3)))
       subject.send_envelope(envelope)
     end
 
