@@ -152,9 +152,22 @@ module Sentry
       end
 
       def body_size(payload)
-        JSON.generate(payload).bytesize if payload
+        JSON.generate(normalize_json_keys(payload)).bytesize if payload
       rescue StandardError
         nil
+      end
+
+      def normalize_json_keys(value)
+        case value
+        when Hash
+          value.each_with_object({}) do |(key, nested), result|
+            result[key.to_s] = normalize_json_keys(nested)
+          end
+        when Array
+          value.map { |nested| normalize_json_keys(nested) }
+        else
+          value
+        end
       end
 
       def apply_active_job_context(scope, job)

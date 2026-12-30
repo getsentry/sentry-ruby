@@ -9,6 +9,17 @@ RSpec.describe "Sentry + ActiveJob on the test adapter", type: :job, isolate: :g
   it_behaves_like "a Sentry-instrumented ActiveJob backend"
   it_behaves_like "an ActiveJob backend that supports distributed tracing"
 
+  context "when the job data contains duplicate string and symbol keys" do
+    let(:configure_sentry) { proc { |config| config.traces_sample_rate = 1.0 } }
+
+    it "records the body size without JSON duplicate key warnings" do
+      extension = Sentry::Rails::ActiveJobExtension.new
+      payload = { "priority" => 17, :priority => 17, "nested" => { "queue" => "default" }, :nested => { queue: "default" } }
+
+      expect(extension.send(:body_size, payload)).to eq(JSON.generate({ "priority" => 17, "nested" => { "queue" => "default" } }).bytesize)
+    end
+  end
+
   context "when the job data cannot be encoded as JSON" do
     let(:configure_sentry) { proc { |config| config.traces_sample_rate = 1.0 } }
     let(:unencodable_argument) { "\xFF".dup.force_encoding(Encoding::UTF_8) }
