@@ -74,6 +74,7 @@ module Sentry
       # configuration options to help events process data
       @data_collection = configuration.data_collection
       @trusted_proxies = configuration.trusted_proxies
+      @real_ip = configuration.real_ip
       @stacktrace_builder = configuration.stacktrace_builder
       @rack_env_whitelist = configuration.rack_env_whitelist
 
@@ -144,6 +145,8 @@ module Sentry
     # When behind a proxy (or if the user is using a proxy), we can't use
     # REMOTE_ADDR to determine the Event IP, and must use other headers instead.
     def calculate_real_ip_from_rack(env)
+      return @real_ip.call(env) if @real_ip
+
       Utils::RealIp.new(
         remote_addr: env["REMOTE_ADDR"],
         client_ip: env["HTTP_CLIENT_IP"],

@@ -269,6 +269,11 @@ module Sentry
     # IP ranges for trusted proxies that will be skipped when calculating IP address.
     attr_accessor :trusted_proxies
 
+    # Optional callable that receives the Rack env and returns the client IP address.
+    # When nil, the SDK derives it from proxy headers and trusted_proxies.
+    # @return [Proc, nil]
+    attr_reader :real_ip
+
     # @return [String]
     attr_accessor :server_name
 
@@ -569,6 +574,7 @@ module Sentry
       self.auto_session_tracking = true
       self.enable_backpressure_handling = false
       self.trusted_proxies = []
+      self.real_ip = nil
       self.dsn = ENV["SENTRY_DSN"]
       self.capture_queue_time = true
       self.org_id = nil
@@ -712,6 +718,12 @@ module Sentry
       check_callable!("std_lib_logger_filter", value)
 
       @std_lib_logger_filter = value
+    end
+
+    def real_ip=(value)
+      check_callable!("real_ip", value)
+
+      @real_ip = value
     end
 
     def environment=(environment)

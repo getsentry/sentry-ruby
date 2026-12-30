@@ -473,6 +473,12 @@ RSpec.describe Sentry::Configuration do
     expect { subject.before_send_check_in = true }.to raise_error(ArgumentError, "before_send_check_in must be callable (or nil to disable)")
   end
 
+  it 'raises error when setting real_ip to anything other than callable or nil' do
+    subject.real_ip = ->(env) { '127.0.0.1' }
+    subject.real_ip = nil
+    expect { subject.real_ip = true }.to raise_error(ArgumentError, "real_ip must be callable (or nil to disable)")
+  end
+
   it 'raises error when setting before_breadcrumb to anything other than callable or nil' do
     subject.before_breadcrumb = -> { }
     subject.before_breadcrumb = nil
