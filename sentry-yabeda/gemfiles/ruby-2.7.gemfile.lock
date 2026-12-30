@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/ruby/debug.git
-  revision: 891277a7504d9d3a9551943dc283e5d5fc95318e
+  revision: 914207c0ebd72b8dbf96dfe29a3a0329d36a0e5c
   specs:
     debug (1.13.3)
       irb (~> 1.17)
@@ -24,7 +24,7 @@ PATH
 GEM
   remote: https://rubygems.org/
   specs:
-    anyway_config (2.9.1)
+    anyway_config (2.10.0)
       ruby-next-core (~> 1.0)
     bigdecimal (4.1.4)
     cgi (0.5.2)
