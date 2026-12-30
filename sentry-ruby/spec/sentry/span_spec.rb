@@ -54,6 +54,22 @@ RSpec.describe Sentry::Span do
       expect(copy.span_id).to eq(subject.span_id)
       expect(copy.span_id.length).to eq(16)
     end
+
+    it "does not share mutable state with the original" do
+      subject.set_data("original", true)
+      subject.set_tag("original", true)
+      copy = subject.deep_dup
+
+      copy.set_data("written_via_copy", true)
+      copy.set_tag("written_via_copy", true)
+
+      expect(subject.data).not_to have_key("written_via_copy")
+      expect(subject.tags).not_to have_key("written_via_copy")
+      expect(copy.data).not_to be(subject.data)
+      expect(copy.tags).not_to be(subject.tags)
+      expect(copy.flags).not_to be(subject.flags)
+      expect(copy.span_recorder).not_to be(subject.span_recorder)
+    end
   end
 
   describe "#to_h" do
